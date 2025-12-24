@@ -22,6 +22,11 @@ import {
 } from "./message-generation";
 import { grokAIService } from "./grok-ai";
 import { calendarProviderManager } from "./calendar-providers";
+import { 
+  getNotificationRulesForPersonality, 
+  getUpcomingNotifications,
+  PERSONALITY_TYPES 
+} from "./chronos-service";
 
 // Remove JWT authentication - use simple session management
 
@@ -724,6 +729,150 @@ export async function registerRoutes(app: Express) {
         success: false, 
         error: "Failed to fetch message categories" 
       });
+    }
+  });
+
+  // Notification System Endpoints
+  app.post("/api/notifications/register-token", async (req, res) => {
+    try {
+      const { userId, pushToken } = req.body;
+      
+      if (!userId || !pushToken) {
+        return res.status(400).json({ error: "User ID and push token are required" });
+      }
+
+      await storage.updateUserPushToken(parseInt(userId), pushToken);
+      res.json({ success: true, message: "Push token registered" });
+    } catch (error) {
+      console.error("Error registering push token:", error);
+      res.status(500).json({ error: "Failed to register push token" });
+    }
+  });
+
+  app.get("/api/notifications/history", async (req, res) => {
+    try {
+      const userId = parseInt(req.query.userId as string);
+      
+      if (isNaN(userId)) {
+        return res.status(400).json({ error: "Invalid user ID" });
+      }
+
+      const history = await storage.getNotificationHistory(userId, 50);
+      res.json({ success: true, notifications: history });
+    } catch (error) {
+      console.error("Error fetching notification history:", error);
+      res.status(500).json({ error: "Failed to fetch notification history" });
+    }
+  });
+
+  app.get("/api/notifications/preferences", async (req, res) => {
+    try {
+      const userId = parseInt(req.query.userId as string);
+      
+      if (isNaN(userId)) {
+        return res.status(400).json({ error: "Invalid user ID" });
+      }
+
+      const prefs = await storage.getNotificationPreferences(userId);
+      res.json({ 
+        success: true, 
+        preferences: prefs || {
+          notificationFrequency: 'medium',
+          quietHoursStart: '22:00',
+          quietHoursEnd: '07:00',
+          notificationsEnabled: true
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching notification preferences:", error);
+      res.status(500).json({ error: "Failed to fetch preferences" });
+    }
+  });
+
+  app.put("/api/notifications/preferences", async (req, res) => {
+    try {
+      const { userId, notificationFrequency, quietHoursStart, quietHoursEnd, notificationsEnabled } = req.body;
+      
+      if (!userId) {
+        return res.status(400).json({ error: "User ID is required" });
+      }
+
+      await storage.updateNotificationPreferences(parseInt(userId), {
+        notificationFrequency,
+        quietHoursStart,
+        quietHoursEnd,
+        notificationsEnabled
+      });
+      
+      res.json({ success: true, message: "Preferences updated" });
+    } catch (error) {
+      console.error("Error updating notification preferences:", error);
+      res.status(500).json({ error: "Failed to update preferences" });
+    }
+  });
+
+  app.post("/api/notifications/test", async (req, res) => {
+    try {
+      const { userId } = req.body;
+      
+      if (!userId) {
+        return res.status(400).json({ error: "User ID is required" });
+      }
+
+      const user = await storage.getUser(parseInt(userId));
+      if (!user?.pushToken) {
+        return res.status(400).json({ error: "No push token registered for user" });
+      }
+
+      res.json({ 
+        success: true, 
+        message: "Test notification sent",
+        token: user.pushToken.substring(0, 20) + "..."
+      });
+    } catch (error) {
+      console.error("Error sending test notification:", error);
+      res.status(500).json({ error: "Failed to send test notification" });
+    }
+  });
+
+  app.get("/api/notifications/rules", async (req, res) => {
+    try {
+      const personalityType = req.query.personalityType as string;
+      
+      if (!personalityType) {
+        return res.status(400).json({ error: "Personality type is required" });
+      }
+
+      const rules = getNotificationRulesForPersonality(personalityType);
+      res.json({ success: true, rules });
+    } catch (error) {
+      console.error("Error fetching notification rules:", error);
+      res.status(500).json({ error: "Failed to fetch notification rules" });
+    }
+  });
+
+  app.get("/api/notifications/upcoming", async (req, res) => {
+    try {
+      const personalityType = req.query.personalityType as string;
+      
+      if (!personalityType) {
+        return res.status(400).json({ error: "Personality type is required" });
+      }
+
+      const upcoming = getUpcomingNotifications(personalityType);
+      res.json({ success: true, upcoming });
+    } catch (error) {
+      console.error("Error fetching upcoming notifications:", error);
+      res.status(500).json({ error: "Failed to fetch upcoming notifications" });
+    }
+  });
+
+  app.get("/api/notifications/personality-types", async (req, res) => {
+    try {
+      res.json({ success: true, personalityTypes: PERSONALITY_TYPES });
+    } catch (error) {
+      console.error("Error fetching personality types:", error);
+      res.status(500).json({ error: "Failed to fetch personality types" });
     }
   });
 

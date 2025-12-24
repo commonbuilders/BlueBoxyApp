@@ -6,6 +6,7 @@ import {
   notifications,
   calendarEvents,
   userStats,
+  userPreferences,
   type User, 
   type InsertUser,
   type Partner,
@@ -19,7 +20,9 @@ import {
   type CalendarEvent,
   type InsertCalendarEvent,
   type UserStats,
-  type InsertUserStats
+  type InsertUserStats,
+  type UserPreferences,
+  type InsertUserPreferences
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, asc } from "drizzle-orm";
@@ -48,6 +51,12 @@ export interface IStorage {
   // User Statistics
   getUserStats(userId: number): Promise<UserStats | undefined>;
   incrementEventsCreated(userId: number): Promise<UserStats>;
+  
+  // Notification Management
+  updateUserPushToken(userId: number, pushToken: string): Promise<void>;
+  getNotificationHistory(userId: number, limit?: number): Promise<Notification[]>;
+  getNotificationPreferences(userId: number): Promise<UserPreferences | undefined>;
+  updateNotificationPreferences(userId: number, prefs: Partial<InsertUserPreferences>): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
@@ -324,6 +333,38 @@ export class MemStorage implements IStorage {
   async deleteEvent(id: number): Promise<void> {
     this.scheduledEvents.delete(id);
   }
+
+  async getUserStats(userId: number): Promise<UserStats | undefined> {
+    return undefined;
+  }
+
+  async incrementEventsCreated(userId: number): Promise<UserStats> {
+    return {
+      id: 1,
+      userId,
+      eventsCreated: 1,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+  }
+
+  async updateUserPushToken(userId: number, pushToken: string): Promise<void> {
+    const user = this.users.get(userId);
+    if (user) {
+      this.users.set(userId, { ...user, pushToken });
+    }
+  }
+
+  async getNotificationHistory(userId: number, limit?: number): Promise<Notification[]> {
+    return [];
+  }
+
+  async getNotificationPreferences(userId: number): Promise<UserPreferences | undefined> {
+    return undefined;
+  }
+
+  async updateNotificationPreferences(userId: number, prefs: Partial<InsertUserPreferences>): Promise<void> {
+  }
 }
 
 export class DatabaseStorage implements IStorage {
@@ -478,6 +519,49 @@ export class DatabaseStorage implements IStorage {
         .where(eq(userStats.userId, userId))
         .returning();
       return updatedStats;
+    }
+  }
+
+  async updateUserPushToken(userId: number, pushToken: string): Promise<void> {
+    await db
+      .update(users)
+      .set({ pushToken })
+      .where(eq(users.id, userId));
+  }
+
+  async getNotificationHistory(userId: number, limit: number = 50): Promise<Notification[]> {
+    return db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId))
+      .orderBy(desc(notifications.createdAt))
+      .limit(limit);
+  }
+
+  async getNotificationPreferences(userId: number): Promise<UserPreferences | undefined> {
+    const [prefs] = await db
+      .select()
+      .from(userPreferences)
+      .where(eq(userPreferences.userId, userId));
+    return prefs;
+  }
+
+  async updateNotificationPreferences(userId: number, prefs: Partial<InsertUserPreferences>): Promise<void> {
+    const existing = await this.getNotificationPreferences(userId);
+    
+    if (existing) {
+      await db
+        .update(userPreferences)
+        .set({
+          ...prefs,
+          updatedAt: new Date()
+        })
+        .where(eq(userPreferences.userId, userId));
+    } else {
+      await db.insert(userPreferences).values({
+        userId,
+        ...prefs
+      });
     }
   }
 }
@@ -817,6 +901,24 @@ class LocalStorageStorage implements IStorage {
     
     this.storage.userStats.set(userId, stats);
     return stats;
+  }
+
+  async updateUserPushToken(userId: number, pushToken: string): Promise<void> {
+    const user = this.storage.users.get(userId);
+    if (user) {
+      this.storage.users.set(userId, { ...user, pushToken });
+    }
+  }
+
+  async getNotificationHistory(userId: number, limit?: number): Promise<Notification[]> {
+    return [];
+  }
+
+  async getNotificationPreferences(userId: number): Promise<UserPreferences | undefined> {
+    return undefined;
+  }
+
+  async updateNotificationPreferences(userId: number, prefs: Partial<InsertUserPreferences>): Promise<void> {
   }
 }
 
