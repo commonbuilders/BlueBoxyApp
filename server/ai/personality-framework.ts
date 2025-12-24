@@ -1663,7 +1663,7 @@ export const PERSONALITY_FRAMEWORK: Record<PersonalityType, PersonalityProfile> 
         'Items for shared life',
         'Quality home essentials',
         'Comfortable couple items',
-        'Things you'll use together'
+        'Things you will use together'
       ],
       experienceGifts: [
         'Couples retreat',
