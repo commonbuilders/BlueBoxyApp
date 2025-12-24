@@ -9,7 +9,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { ArrowLeft, Heart, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff } from "lucide-react";
+import logoIcon from "@assets/gradient_1766562608093.png";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -95,8 +96,8 @@ export default function Login() {
       {/* Logo and Title */}
       <div className="flex-1 flex flex-col justify-center">
         <div className="text-center mb-8">
-          <div className="w-20 h-20 bg-gradient-to-br from-primary to-blue-400 rounded-full flex items-center justify-center mb-6 mx-auto animate-float">
-            <Heart className="w-10 h-10 text-white" />
+          <div className="w-20 h-20 mb-6 mx-auto animate-float">
+            <img src={logoIcon} alt="BlueBoxy Logo" className="w-full h-full object-contain" />
           </div>
           <h1 className="text-3xl font-bold mb-2">Welcome to BlueBoxy</h1>
           <p className="text-muted-foreground">

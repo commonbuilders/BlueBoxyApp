@@ -1,7 +1,8 @@
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Heart, Lightbulb, MessageSquare, MapPin, ArrowRight } from "lucide-react";
+import { Lightbulb, MessageSquare, MapPin, ArrowRight } from "lucide-react";
+import logoIcon from "@assets/gradient_1766562608093.png";
 
 export default function GetStarted() {
   const [, setLocation] = useLocation();
@@ -9,8 +10,8 @@ export default function GetStarted() {
   return (
     <div className="p-6 min-h-screen flex flex-col">
       <div className="flex-1 flex flex-col justify-center items-center text-center">
-        <div className="w-24 h-24 bg-gradient-to-br from-primary to-blue-400 rounded-full flex items-center justify-center mb-8 animate-float">
-          <Heart className="w-12 h-12 text-white" />
+        <div className="w-24 h-24 mb-8 animate-float">
+          <img src={logoIcon} alt="BlueBoxy Logo" className="w-full h-full object-contain" />
         </div>
         <h1 className="text-3xl font-bold mb-4">Welcome to BlueBoxy</h1>
         <p className="text-muted-foreground text-lg mb-8 px-4">Your AI-powered relationship assistant</p>

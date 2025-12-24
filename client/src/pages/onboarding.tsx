@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, ArrowRight, Heart, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react";
+import logoIcon from "@assets/gradient_1766562608093.png";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -253,8 +254,8 @@ export default function Onboarding() {
 
         {/* Logo */}
         <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-gradient-to-br from-primary to-blue-400 rounded-full flex items-center justify-center mb-4 mx-auto animate-float">
-            <Heart className="w-8 h-8 text-white" />
+          <div className="w-16 h-16 mb-4 mx-auto animate-float">
+            <img src={logoIcon} alt="BlueBoxy Logo" className="w-full h-full object-contain" />
           </div>
         </div>
 
