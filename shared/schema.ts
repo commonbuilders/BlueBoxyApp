@@ -121,6 +121,54 @@ export const userPreferences = pgTable("user_preferences", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+export const aiRecommendations = pgTable("ai_recommendations", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  feature: varchar("feature", { length: 50 }).notNull(),
+  category: varchar("category", { length: 50 }),
+  personalityType: varchar("personality_type", { length: 50 }).notNull(),
+  content: jsonb("content").notNull(),
+  reasoning: text("reasoning"),
+  confidence: real("confidence").default(0.75),
+  contextHash: text("context_hash"),
+  personalityInsights: text("personality_insights"),
+  used: boolean("used").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const aiFeedback = pgTable("ai_feedback", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  recommendationId: integer("recommendation_id").references(() => aiRecommendations.id, { onDelete: "cascade" }),
+  personalityType: varchar("personality_type", { length: 50 }).notNull(),
+  feature: varchar("feature", { length: 50 }).notNull(),
+  feedback: varchar("feedback", { length: 20 }).notNull(),
+  feedbackNotes: text("feedback_notes"),
+  context: jsonb("context").default({}),
+  outcome: jsonb("outcome").default({}),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const interactionHistory = pgTable("interaction_history", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  interactionType: varchar("interaction_type", { length: 50 }).notNull(),
+  content: text("content"),
+  feedback: varchar("feedback", { length: 20 }),
+  notes: text("notes"),
+  metadata: jsonb("metadata").default({}),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const moodIndicators = pgTable("mood_indicators", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  mood: varchar("mood", { length: 20 }).notNull(),
+  stressLevel: integer("stress_level").default(5),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
   createdAt: true,
@@ -170,6 +218,26 @@ export const insertUserPreferencesSchema = createInsertSchema(userPreferences).o
   updatedAt: true,
 });
 
+export const insertAiRecommendationSchema = createInsertSchema(aiRecommendations).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertAiFeedbackSchema = createInsertSchema(aiFeedback).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertInteractionHistorySchema = createInsertSchema(interactionHistory).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertMoodIndicatorSchema = createInsertSchema(moodIndicators).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Relations
 export const usersRelations = relations(users, ({ one, many }) => ({
   partners: many(partners),
@@ -178,6 +246,43 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   calendarEvents: many(calendarEvents),
   stats: one(userStats),
   preferences: one(userPreferences),
+  aiRecommendations: many(aiRecommendations),
+  aiFeedback: many(aiFeedback),
+  interactionHistory: many(interactionHistory),
+  moodIndicators: many(moodIndicators),
+}));
+
+export const aiRecommendationsRelations = relations(aiRecommendations, ({ one, many }) => ({
+  user: one(users, {
+    fields: [aiRecommendations.userId],
+    references: [users.id],
+  }),
+  feedback: many(aiFeedback),
+}));
+
+export const aiFeedbackRelations = relations(aiFeedback, ({ one }) => ({
+  user: one(users, {
+    fields: [aiFeedback.userId],
+    references: [users.id],
+  }),
+  recommendation: one(aiRecommendations, {
+    fields: [aiFeedback.recommendationId],
+    references: [aiRecommendations.id],
+  }),
+}));
+
+export const interactionHistoryRelations = relations(interactionHistory, ({ one }) => ({
+  user: one(users, {
+    fields: [interactionHistory.userId],
+    references: [users.id],
+  }),
+}));
+
+export const moodIndicatorsRelations = relations(moodIndicators, ({ one }) => ({
+  user: one(users, {
+    fields: [moodIndicators.userId],
+    references: [users.id],
+  }),
 }));
 
 export const userPreferencesRelations = relations(userPreferences, ({ one }) => ({
@@ -246,3 +351,11 @@ export type Activity = typeof activities.$inferSelect;
 export type InsertActivity = z.infer<typeof insertActivitySchema>;
 export type UserPreferences = typeof userPreferences.$inferSelect;
 export type InsertUserPreferences = z.infer<typeof insertUserPreferencesSchema>;
+export type AiRecommendation = typeof aiRecommendations.$inferSelect;
+export type InsertAiRecommendation = z.infer<typeof insertAiRecommendationSchema>;
+export type AiFeedback = typeof aiFeedback.$inferSelect;
+export type InsertAiFeedback = z.infer<typeof insertAiFeedbackSchema>;
+export type InteractionHistory = typeof interactionHistory.$inferSelect;
+export type InsertInteractionHistory = z.infer<typeof insertInteractionHistorySchema>;
+export type MoodIndicator = typeof moodIndicators.$inferSelect;
+export type InsertMoodIndicator = z.infer<typeof insertMoodIndicatorSchema>;
