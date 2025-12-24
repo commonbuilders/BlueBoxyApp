@@ -30,7 +30,7 @@ export async function registerRoutes(app: Express) {
   // Authentication routes - simplified without JWT
   app.post("/api/auth/register", async (req, res) => {
     try {
-      const { email, password, name, partnerName, relationshipDuration } = req.body;
+      const { email, password, name, partnerName, relationshipDuration, isMarried, relationshipStartDate, marriageDate } = req.body;
       
       // Check if user already exists
       const existingUser = await storage.getUserByEmail(email);
@@ -47,6 +47,9 @@ export async function registerRoutes(app: Express) {
         name: name || "User",
         partnerName: partnerName || "",
         relationshipDuration: relationshipDuration || "",
+        isMarried: isMarried || false,
+        relationshipStartDate: relationshipStartDate || null,
+        marriageDate: marriageDate || null,
         personalityType: null,
         personalityInsight: null,
         preferences: null,

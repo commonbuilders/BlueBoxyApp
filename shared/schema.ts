@@ -10,6 +10,9 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   partnerName: text("partner_name"),
   relationshipDuration: text("relationship_duration"),
+  isMarried: boolean("is_married"),
+  relationshipStartDate: text("relationship_start_date"),
+  marriageDate: text("marriage_date"),
   personalityType: text("personality_type"),
   personalityInsight: jsonb("personality_insight"),
   preferences: jsonb("preferences"),
@@ -107,8 +110,6 @@ export const userStats = pgTable("user_stats", {
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
   createdAt: true,
-  updatedAt: true,
-  lastActiveAt: true,
 });
 
 export const insertPartnerSchema = createInsertSchema(partners).omit({

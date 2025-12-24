@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,21 +9,45 @@ import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 
+interface Step {
+  title: string;
+  description: string;
+  field: string;
+  placeholder: string;
+  type: "text" | "email" | "password" | "boolean" | "date";
+  options?: { value: string; label: string }[];
+  condition?: (formData: FormData) => boolean;
+}
+
+interface FormData {
+  name: string;
+  partnerName: string;
+  relationshipDuration: string;
+  isMarried: string;
+  relationshipStartDate: string;
+  marriageDate: string;
+  email: string;
+  password: string;
+}
+
 export default function Onboarding() {
   const [currentStep, setCurrentStep] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<FormData>({
     name: "",
     partnerName: "",
     relationshipDuration: "",
+    isMarried: "",
+    relationshipStartDate: "",
+    marriageDate: "",
     email: "",
     password: ""
   });
 
-  const steps = [
+  const allSteps: Step[] = [
     {
       title: "What's your name?",
       description: "Let's start by getting to know you better",
@@ -46,6 +70,33 @@ export default function Onboarding() {
       type: "text"
     },
     {
+      title: "Are you married?",
+      description: "This helps us personalize your relationship milestones",
+      field: "isMarried",
+      placeholder: "",
+      type: "boolean",
+      options: [
+        { value: "yes", label: "Yes, we're married" },
+        { value: "no", label: "No, not married" }
+      ]
+    },
+    {
+      title: "When did you start dating?",
+      description: "Help us remember your special day",
+      field: "relationshipStartDate",
+      placeholder: "Select date",
+      type: "date",
+      condition: (data) => data.isMarried === "no"
+    },
+    {
+      title: "When did you get married?",
+      description: "Help us remember your anniversary",
+      field: "marriageDate",
+      placeholder: "Select date",
+      type: "date",
+      condition: (data) => data.isMarried === "yes"
+    },
+    {
       title: "What's your email address?",
       description: "We'll use this to save your account and send recommendations",
       field: "email",
@@ -60,6 +111,13 @@ export default function Onboarding() {
       type: "password"
     }
   ];
+
+  const steps = useMemo(() => {
+    return allSteps.filter(step => {
+      if (!step.condition) return true;
+      return step.condition(formData);
+    });
+  }, [formData.isMarried]);
 
   const currentStepData = steps[currentStep];
 
@@ -145,7 +203,10 @@ export default function Onboarding() {
         email: formData.email,
         password: formData.password,
         partnerName: formData.partnerName,
-        relationshipDuration: formData.relationshipDuration
+        relationshipDuration: formData.relationshipDuration,
+        isMarried: formData.isMarried === "yes",
+        relationshipStartDate: formData.relationshipStartDate || null,
+        marriageDate: formData.marriageDate || null
       });
     }
   };
@@ -212,7 +273,37 @@ export default function Onboarding() {
               <Label htmlFor={currentStepData.field} className="text-sm font-medium">
                 {currentStepData.title}
               </Label>
-              {currentStepData.type === "password" ? (
+              {currentStepData.type === "boolean" && currentStepData.options ? (
+                <div className="flex flex-col space-y-3">
+                  {currentStepData.options.map((option) => (
+                    <Button
+                      key={option.value}
+                      type="button"
+                      variant={formData[currentStepData.field as keyof typeof formData] === option.value ? "default" : "outline"}
+                      className={`h-14 text-lg justify-start px-6 ${
+                        formData[currentStepData.field as keyof typeof formData] === option.value
+                          ? "bg-gradient-to-r from-primary to-blue-400 text-white"
+                          : "bg-[#ffffff24]"
+                      }`}
+                      onClick={() => handleInputChange(option.value)}
+                      data-testid={`option-${option.value}`}
+                    >
+                      {option.label}
+                    </Button>
+                  ))}
+                </div>
+              ) : currentStepData.type === "date" ? (
+                <Input
+                  id={currentStepData.field}
+                  type="date"
+                  placeholder={currentStepData.placeholder}
+                  value={formData[currentStepData.field as keyof typeof formData]}
+                  onChange={(e) => handleInputChange(e.target.value)}
+                  className="h-12 bg-[#ffffff24]"
+                  autoFocus
+                  data-testid={`input-${currentStepData.field}`}
+                />
+              ) : currentStepData.type === "password" ? (
                 <div className="relative">
                   <Input
                     id={currentStepData.field}
@@ -222,6 +313,7 @@ export default function Onboarding() {
                     onChange={(e) => handleInputChange(e.target.value)}
                     className="h-12 pr-12 bg-[#ffffff24]"
                     autoFocus
+                    data-testid={`input-${currentStepData.field}`}
                   />
                   <Button
                     type="button"
@@ -246,6 +338,7 @@ export default function Onboarding() {
                   onChange={(e) => handleInputChange(e.target.value)}
                   className="h-12 bg-[#ffffff24]"
                   autoFocus
+                  data-testid={`input-${currentStepData.field}`}
                 />
               )}
             </div>
