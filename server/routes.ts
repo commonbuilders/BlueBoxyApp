@@ -27,6 +27,9 @@ import {
   getUpcomingNotifications,
   PERSONALITY_TYPES 
 } from "./chronos-service";
+import { aiOrchestrator } from "./ai/orchestrator";
+import { PersonalityType } from "./ai/personality-framework";
+import { aiLearningSystem } from "./ai/learning-system";
 
 // Remove JWT authentication - use simple session management
 
@@ -873,6 +876,270 @@ export async function registerRoutes(app: Express) {
     } catch (error) {
       console.error("Error fetching personality types:", error);
       res.status(500).json({ error: "Failed to fetch personality types" });
+    }
+  });
+
+  // ========== AI ORCHESTRATOR ENDPOINTS ==========
+
+  // Get AI-powered recommendations
+  app.post("/api/ai/recommendations", async (req, res) => {
+    try {
+      const { userId, feature, category, specificRequest, includeContext } = req.body;
+      
+      if (!userId || !feature) {
+        return res.status(400).json({ error: "userId and feature are required" });
+      }
+
+      const response = await aiOrchestrator.processRequest({
+        userId: parseInt(userId),
+        feature,
+        category,
+        specificRequest,
+        includeContext,
+      });
+
+      res.json(response);
+    } catch (error) {
+      console.error("AI recommendations error:", error);
+      res.status(500).json({ error: "Failed to generate recommendations" });
+    }
+  });
+
+  // Get personalized messages using AI
+  app.post("/api/ai/messages", async (req, res) => {
+    try {
+      const { userId, category } = req.body;
+      
+      if (!userId || !category) {
+        return res.status(400).json({ error: "userId and category are required" });
+      }
+
+      const response = await aiOrchestrator.processRequest({
+        userId: parseInt(userId),
+        feature: 'message',
+        category,
+      });
+
+      res.json(response);
+    } catch (error) {
+      console.error("AI messages error:", error);
+      res.status(500).json({ error: "Failed to generate messages" });
+    }
+  });
+
+  // Get date recommendations using AI
+  app.post("/api/ai/dates", async (req, res) => {
+    try {
+      const { userId } = req.body;
+      
+      if (!userId) {
+        return res.status(400).json({ error: "userId is required" });
+      }
+
+      const response = await aiOrchestrator.processRequest({
+        userId: parseInt(userId),
+        feature: 'date',
+      });
+
+      res.json(response);
+    } catch (error) {
+      console.error("AI dates error:", error);
+      res.status(500).json({ error: "Failed to generate date recommendations" });
+    }
+  });
+
+  // Get relationship advice using AI
+  app.post("/api/ai/advice", async (req, res) => {
+    try {
+      const { userId, question } = req.body;
+      
+      if (!userId) {
+        return res.status(400).json({ error: "userId is required" });
+      }
+
+      const response = await aiOrchestrator.processRequest({
+        userId: parseInt(userId),
+        feature: 'advice',
+        specificRequest: question,
+      });
+
+      res.json(response);
+    } catch (error) {
+      console.error("AI advice error:", error);
+      res.status(500).json({ error: "Failed to generate advice" });
+    }
+  });
+
+  // Get gift recommendations using AI
+  app.post("/api/ai/gifts", async (req, res) => {
+    try {
+      const { userId } = req.body;
+      
+      if (!userId) {
+        return res.status(400).json({ error: "userId is required" });
+      }
+
+      const response = await aiOrchestrator.processRequest({
+        userId: parseInt(userId),
+        feature: 'gift',
+      });
+
+      res.json(response);
+    } catch (error) {
+      console.error("AI gifts error:", error);
+      res.status(500).json({ error: "Failed to generate gift recommendations" });
+    }
+  });
+
+  // Get optimal timing analysis using AI
+  app.post("/api/ai/timing", async (req, res) => {
+    try {
+      const { userId } = req.body;
+      
+      if (!userId) {
+        return res.status(400).json({ error: "userId is required" });
+      }
+
+      const response = await aiOrchestrator.processRequest({
+        userId: parseInt(userId),
+        feature: 'timing',
+      });
+
+      res.json(response);
+    } catch (error) {
+      console.error("AI timing error:", error);
+      res.status(500).json({ error: "Failed to analyze timing" });
+    }
+  });
+
+  // Get personality analysis
+  app.get("/api/ai/personality/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      
+      const response = await aiOrchestrator.processRequest({
+        userId,
+        feature: 'personality',
+      });
+
+      res.json(response);
+    } catch (error) {
+      console.error("AI personality analysis error:", error);
+      res.status(500).json({ error: "Failed to analyze personality" });
+    }
+  });
+
+  // Record user feedback on AI recommendations
+  app.post("/api/ai/feedback", async (req, res) => {
+    try {
+      const { userId, recommendationId, personalityType, feature, feedback, notes, context, outcome } = req.body;
+      
+      if (!userId || !feature || !feedback) {
+        return res.status(400).json({ error: "userId, feature, and feedback are required" });
+      }
+
+      await aiOrchestrator.recordFeedback({
+        userId: parseInt(userId),
+        recommendationId: recommendationId ? parseInt(recommendationId) : undefined,
+        personalityType: personalityType || PersonalityType.NURTURING_CONNECTOR,
+        feature,
+        feedback,
+        notes,
+        context,
+        outcome,
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("AI feedback error:", error);
+      res.status(500).json({ error: "Failed to record feedback" });
+    }
+  });
+
+  // Get learning insights for a user
+  app.get("/api/ai/learning/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      
+      const insights = await aiOrchestrator.getLearningInsights(userId);
+      
+      res.json({ success: true, insights });
+    } catch (error) {
+      console.error("AI learning insights error:", error);
+      res.status(500).json({ error: "Failed to get learning insights" });
+    }
+  });
+
+  // Record mood indicator
+  app.post("/api/ai/mood", async (req, res) => {
+    try {
+      const { userId, mood, stressLevel, notes } = req.body;
+      
+      if (!userId || !mood) {
+        return res.status(400).json({ error: "userId and mood are required" });
+      }
+
+      await aiLearningSystem.recordMoodIndicator({
+        userId: parseInt(userId),
+        mood,
+        stressLevel: stressLevel || 5,
+        notes,
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Mood indicator error:", error);
+      res.status(500).json({ error: "Failed to record mood indicator" });
+    }
+  });
+
+  // Record interaction
+  app.post("/api/ai/interaction", async (req, res) => {
+    try {
+      const { userId, interactionType, content, feedback, notes, metadata } = req.body;
+      
+      if (!userId || !interactionType) {
+        return res.status(400).json({ error: "userId and interactionType are required" });
+      }
+
+      await aiLearningSystem.recordInteraction({
+        userId: parseInt(userId),
+        interactionType,
+        content,
+        feedback,
+        notes,
+        metadata: metadata || {},
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Interaction recording error:", error);
+      res.status(500).json({ error: "Failed to record interaction" });
+    }
+  });
+
+  // Get all personality profiles
+  app.get("/api/ai/personalities", async (req, res) => {
+    try {
+      const profiles = await aiOrchestrator.getAllPersonalityProfiles();
+      res.json({ success: true, profiles });
+    } catch (error) {
+      console.error("Personality profiles error:", error);
+      res.status(500).json({ error: "Failed to get personality profiles" });
+    }
+  });
+
+  // Get optimal notification timing for a user
+  app.get("/api/ai/notification-timing/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      
+      const timing = await aiOrchestrator.getOptimalNotificationTiming(userId);
+      
+      res.json({ success: true, timing });
+    } catch (error) {
+      console.error("Notification timing error:", error);
+      res.status(500).json({ error: "Failed to get notification timing" });
     }
   });
 
