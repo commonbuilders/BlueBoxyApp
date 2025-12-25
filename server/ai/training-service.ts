@@ -7,6 +7,7 @@
 
 import OpenAI from 'openai';
 import { PersonalityType, getPersonalityProfile, PersonalityProfile } from './personality-framework';
+import { modelResolver } from '../fine-tuning/model-resolver';
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
@@ -406,14 +407,19 @@ Respond with JSON format as specified in the system prompt.`;
     try {
       const systemPrompt = this.generateMasterSystemPrompt(request.context.partnerPersonalityType);
       const userPrompt = this.generateUserPrompt(request);
+      
+      const modelId = await modelResolver.getModel(request.feature);
+      const isFineTuned = modelId !== 'gpt-4o';
+      
+      console.log(`Using model: ${modelId} (fine-tuned: ${isFineTuned})`);
 
       const completion = await openai.chat.completions.create({
-        model: 'gpt-4o',
+        model: modelId,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt }
         ],
-        temperature: 0.8,
+        temperature: isFineTuned ? 0.7 : 0.8,
         max_tokens: 2000,
         response_format: { type: 'json_object' },
       });

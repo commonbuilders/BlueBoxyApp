@@ -30,6 +30,8 @@ import {
 import { aiOrchestrator } from "./ai/orchestrator";
 import { PersonalityType } from "./ai/personality-framework";
 import { aiLearningSystem } from "./ai/learning-system";
+import { fineTuningService } from "./fine-tuning/fine-tuning-service";
+import { seedTrainingData } from "./fine-tuning/seed-training-data";
 
 // Remove JWT authentication - use simple session management
 
@@ -1140,6 +1142,151 @@ export async function registerRoutes(app: Express) {
     } catch (error) {
       console.error("Notification timing error:", error);
       res.status(500).json({ error: "Failed to get notification timing" });
+    }
+  });
+
+  // Fine-tuning admin routes
+  app.get("/api/admin/fine-tuning/stats", async (req, res) => {
+    try {
+      const stats = await fineTuningService.getTrainingStats();
+      res.json({ success: true, stats });
+    } catch (error) {
+      console.error("Fine-tuning stats error:", error);
+      res.status(500).json({ error: "Failed to get fine-tuning stats" });
+    }
+  });
+
+  app.get("/api/admin/fine-tuning/sft-examples", async (req, res) => {
+    try {
+      const { personalityType, feature, reviewStatus } = req.query;
+      const examples = await fineTuningService.getSftExamples({
+        personalityType: personalityType as string,
+        feature: feature as string,
+        reviewStatus: reviewStatus as string,
+      });
+      res.json({ success: true, examples });
+    } catch (error) {
+      console.error("SFT examples error:", error);
+      res.status(500).json({ error: "Failed to get SFT examples" });
+    }
+  });
+
+  app.get("/api/admin/fine-tuning/dpo-examples", async (req, res) => {
+    try {
+      const { personalityType, feature, reviewStatus } = req.query;
+      const examples = await fineTuningService.getDpoExamples({
+        personalityType: personalityType as string,
+        feature: feature as string,
+        reviewStatus: reviewStatus as string,
+      });
+      res.json({ success: true, examples });
+    } catch (error) {
+      console.error("DPO examples error:", error);
+      res.status(500).json({ error: "Failed to get DPO examples" });
+    }
+  });
+
+  app.post("/api/admin/fine-tuning/sft-example", async (req, res) => {
+    try {
+      const example = await fineTuningService.addSftExample(req.body);
+      res.json({ success: true, example });
+    } catch (error) {
+      console.error("Add SFT example error:", error);
+      res.status(500).json({ error: "Failed to add SFT example" });
+    }
+  });
+
+  app.post("/api/admin/fine-tuning/dpo-example", async (req, res) => {
+    try {
+      const example = await fineTuningService.addDpoExample(req.body);
+      res.json({ success: true, example });
+    } catch (error) {
+      console.error("Add DPO example error:", error);
+      res.status(500).json({ error: "Failed to add DPO example" });
+    }
+  });
+
+  app.patch("/api/admin/fine-tuning/example-status", async (req, res) => {
+    try {
+      const { type, id, status } = req.body;
+      await fineTuningService.updateExampleStatus(type, id, status);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Update example status error:", error);
+      res.status(500).json({ error: "Failed to update example status" });
+    }
+  });
+
+  app.post("/api/admin/fine-tuning/seed", async (req, res) => {
+    try {
+      const result = await seedTrainingData();
+      res.json({ success: true, ...result });
+    } catch (error) {
+      console.error("Seed training data error:", error);
+      res.status(500).json({ error: "Failed to seed training data" });
+    }
+  });
+
+  app.get("/api/admin/fine-tuning/runs", async (req, res) => {
+    try {
+      const runs = await fineTuningService.getFineTuningRuns();
+      res.json({ success: true, runs });
+    } catch (error) {
+      console.error("Fine-tuning runs error:", error);
+      res.status(500).json({ error: "Failed to get fine-tuning runs" });
+    }
+  });
+
+  app.post("/api/admin/fine-tuning/create-sft-job", async (req, res) => {
+    try {
+      const { baseModel } = req.body;
+      const result = await fineTuningService.createSftJob(baseModel);
+      res.json({ success: true, ...result });
+    } catch (error) {
+      console.error("Create SFT job error:", error);
+      res.status(500).json({ error: "Failed to create SFT job" });
+    }
+  });
+
+  app.post("/api/admin/fine-tuning/create-dpo-job", async (req, res) => {
+    try {
+      const { sftModelId } = req.body;
+      const result = await fineTuningService.createDpoJob(sftModelId);
+      res.json({ success: true, ...result });
+    } catch (error) {
+      console.error("Create DPO job error:", error);
+      res.status(500).json({ error: "Failed to create DPO job" });
+    }
+  });
+
+  app.get("/api/admin/fine-tuning/job-status/:jobId", async (req, res) => {
+    try {
+      const job = await fineTuningService.getJobStatus(req.params.jobId);
+      res.json({ success: true, job });
+    } catch (error) {
+      console.error("Job status error:", error);
+      res.status(500).json({ error: "Failed to get job status" });
+    }
+  });
+
+  app.post("/api/admin/fine-tuning/cancel-job/:jobId", async (req, res) => {
+    try {
+      const job = await fineTuningService.cancelJob(req.params.jobId);
+      res.json({ success: true, job });
+    } catch (error) {
+      console.error("Cancel job error:", error);
+      res.status(500).json({ error: "Failed to cancel job" });
+    }
+  });
+
+  app.get("/api/admin/fine-tuning/latest-model", async (req, res) => {
+    try {
+      const { phase } = req.query;
+      const modelId = await fineTuningService.getLatestFineTunedModel(phase as string);
+      res.json({ success: true, modelId });
+    } catch (error) {
+      console.error("Latest model error:", error);
+      res.status(500).json({ error: "Failed to get latest model" });
     }
   });
 
