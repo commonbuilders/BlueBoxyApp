@@ -40,6 +40,10 @@ export class FineTuningService {
       return true;
     });
 
+    if (filteredExamples.length === 0) {
+      throw new Error("No approved SFT training examples found. Please seed or approve training examples before creating a fine-tuning job.");
+    }
+
     const data: SftDataPoint[] = filteredExamples.map(row => ({
       messages: [
         { role: "system" as const, content: row.systemPrompt },
@@ -52,6 +56,7 @@ export class FineTuningService {
     const filePath = path.join(this.dataDir, `sft_training_data_${Date.now()}.jsonl`);
     fs.writeFileSync(filePath, jsonlContent);
     
+    console.log(`Created SFT training file with ${data.length} examples: ${filePath}`);
     return filePath;
   }
 
@@ -66,6 +71,10 @@ export class FineTuningService {
       if (filters?.reviewStatus && ex.reviewStatus !== filters.reviewStatus) return false;
       return true;
     });
+
+    if (filteredExamples.length === 0) {
+      throw new Error("No approved DPO training examples found. Please seed or approve training examples before creating a fine-tuning job.");
+    }
 
     const data: DpoDataPoint[] = filteredExamples.map(row => ({
       input: {
@@ -82,6 +91,7 @@ export class FineTuningService {
     const filePath = path.join(this.dataDir, `dpo_training_data_${Date.now()}.jsonl`);
     fs.writeFileSync(filePath, jsonlContent);
     
+    console.log(`Created DPO training file with ${data.length} examples: ${filePath}`);
     return filePath;
   }
 
