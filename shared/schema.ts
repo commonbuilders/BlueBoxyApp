@@ -292,6 +292,56 @@ export const userPreferencesRelations = relations(userPreferences, ({ one }) => 
   }),
 }));
 
+// Fine-tuning tables for AI model training
+export const sftTrainingExamples = pgTable("sft_training_examples", {
+  id: serial("id").primaryKey(),
+  personalityType: varchar("personality_type", { length: 100 }).notNull(),
+  feature: varchar("feature", { length: 50 }).notNull(),
+  systemPrompt: text("system_prompt").notNull(),
+  userPrompt: text("user_prompt").notNull(),
+  assistantResponse: text("assistant_response").notNull(),
+  source: varchar("source", { length: 50 }).default("manual"),
+  reviewStatus: varchar("review_status", { length: 20 }).default("pending"),
+  qualityScore: real("quality_score"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const dpoTrainingExamples = pgTable("dpo_training_examples", {
+  id: serial("id").primaryKey(),
+  personalityType: varchar("personality_type", { length: 100 }).notNull(),
+  feature: varchar("feature", { length: 50 }).notNull(),
+  systemPrompt: text("system_prompt").notNull(),
+  userPrompt: text("user_prompt").notNull(),
+  preferredResponse: text("preferred_response").notNull(),
+  nonPreferredResponse: text("non_preferred_response").notNull(),
+  preferenceReason: text("preference_reason"),
+  source: varchar("source", { length: 50 }).default("manual"),
+  reviewStatus: varchar("review_status", { length: 20 }).default("pending"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const fineTuningRuns = pgTable("fine_tuning_runs", {
+  id: serial("id").primaryKey(),
+  jobId: varchar("job_id", { length: 100 }).notNull(),
+  phase: varchar("phase", { length: 20 }).notNull(),
+  baseModel: varchar("base_model", { length: 100 }).notNull(),
+  fineTunedModelId: varchar("fine_tuned_model_id", { length: 100 }),
+  status: varchar("status", { length: 50 }).notNull().default("pending"),
+  trainingExamplesCount: integer("training_examples_count"),
+  hyperparameters: jsonb("hyperparameters").default({}),
+  metrics: jsonb("metrics").default({}),
+  errorMessage: text("error_message"),
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSftTrainingExampleSchema = createInsertSchema(sftTrainingExamples).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertDpoTrainingExampleSchema = createInsertSchema(dpoTrainingExamples).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertFineTuningRunSchema = createInsertSchema(fineTuningRuns).omit({ id: true, createdAt: true });
+
 export const userStatsRelations = relations(userStats, ({ one }) => ({
   user: one(users, {
     fields: [userStats.userId],
@@ -359,3 +409,9 @@ export type InteractionHistory = typeof interactionHistory.$inferSelect;
 export type InsertInteractionHistory = z.infer<typeof insertInteractionHistorySchema>;
 export type MoodIndicator = typeof moodIndicators.$inferSelect;
 export type InsertMoodIndicator = z.infer<typeof insertMoodIndicatorSchema>;
+export type SftTrainingExample = typeof sftTrainingExamples.$inferSelect;
+export type InsertSftTrainingExample = z.infer<typeof insertSftTrainingExampleSchema>;
+export type DpoTrainingExample = typeof dpoTrainingExamples.$inferSelect;
+export type InsertDpoTrainingExample = z.infer<typeof insertDpoTrainingExampleSchema>;
+export type FineTuningRun = typeof fineTuningRuns.$inferSelect;
+export type InsertFineTuningRun = z.infer<typeof insertFineTuningRunSchema>;
