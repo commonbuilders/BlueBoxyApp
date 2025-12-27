@@ -105,9 +105,25 @@ export default function Advice() {
       return response.json();
     },
     onSuccess: (data) => {
-      const aiResponse = data.recommendations?.[0]?.content || 
-                        data.reasoning || 
-                        "I'd recommend focusing on understanding her communication style and love language preferences.";
+      const responseData = data.data || data;
+      const recommendations = responseData.recommendations || [];
+      
+      let aiResponse = "";
+      
+      if (recommendations.length > 0) {
+        aiResponse = recommendations.map((rec: any, index: number) => {
+          const impactEmoji = rec.impact === 'high' ? '🎯' : rec.impact === 'medium' ? '💡' : '✨';
+          return `${impactEmoji} **${rec.timing || 'Tip ' + (index + 1)}**\n${rec.content}\n\n*Why this works:* ${rec.reasoning || 'Based on her personality type.'}`;
+        }).join('\n\n---\n\n');
+        
+        if (responseData.personalityInsights) {
+          aiResponse += `\n\n---\n\n💭 **Personality Insight:** ${responseData.personalityInsights}`;
+        }
+      } else if (responseData.reasoning) {
+        aiResponse = responseData.reasoning;
+      } else {
+        aiResponse = "I'd recommend focusing on understanding her communication style and love language preferences.";
+      }
       
       setMessages(prev => [...prev, {
         id: Date.now().toString(),
@@ -200,7 +216,25 @@ export default function Advice() {
                   }`}
                   data-testid={`message-${message.role}-${message.id}`}
                 >
-                  <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                  <div className="text-sm whitespace-pre-wrap space-y-2">
+                    {message.content.split('\n').map((line, i) => {
+                      if (line.startsWith('**') && line.includes('**')) {
+                        const boldText = line.replace(/\*\*(.*?)\*\*/g, '$1');
+                        return <p key={i} className="font-semibold text-primary">{boldText}</p>;
+                      }
+                      if (line.startsWith('*') && line.endsWith('*')) {
+                        const italicText = line.replace(/\*(.*?)\*/g, '$1');
+                        return <p key={i} className="text-muted-foreground italic text-xs">{italicText}</p>;
+                      }
+                      if (line === '---') {
+                        return <hr key={i} className="border-white/10 my-3" />;
+                      }
+                      if (line.startsWith('🎯') || line.startsWith('💡') || line.startsWith('✨') || line.startsWith('💭')) {
+                        return <p key={i} className="font-medium">{line}</p>;
+                      }
+                      return line ? <p key={i}>{line}</p> : null;
+                    })}
+                  </div>
                 </div>
               </div>
             ))}
