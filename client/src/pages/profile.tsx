@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { ArrowLeft, User, Edit, RefreshCw, Bell, Lock, ChevronRight, HelpCircle, LogOut } from "lucide-react";
+import { ArrowLeft, User, Edit, RefreshCw, Bell, Lock, ChevronRight, HelpCircle, Settings } from "lucide-react";
 import { useNavigationHistory } from "@/hooks/useNavigationHistory";
 
 export default function Profile() {
@@ -197,19 +197,13 @@ export default function Profile() {
         </button>
         
         <button 
-          className="w-full control-btn p-4 rounded-2xl flex items-center justify-between border-0 hover:bg-red-500/10 hover:text-red-500 transition-colors"
-          onClick={() => {
-            localStorage.removeItem("userId");
-            localStorage.removeItem("isAuthenticated");
-            localStorage.removeItem("userData");
-            localStorage.removeItem("authToken");
-            setLocation("/");
-          }}
-          data-testid="button-logout"
+          className="w-full control-btn p-4 rounded-2xl flex items-center justify-between border-0 hover:bg-[var(--hover-subtle)] hover:text-[var(--hover-text)] transition-colors"
+          onClick={() => setLocation("/account-settings")}
+          data-testid="button-account-settings"
         >
           <div className="flex items-center">
-            <LogOut className="w-5 h-5 mr-3" />
-            <span>Log Out</span>
+            <Settings className="w-5 h-5 mr-3" />
+            <span>Account Settings</span>
           </div>
           <ChevronRight className="w-5 h-5 text-muted-foreground" />
         </button>

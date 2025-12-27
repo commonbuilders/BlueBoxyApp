@@ -16,11 +16,13 @@ import Profile from "@/pages/profile";
 import Preferences from "@/pages/preferences";
 import NotificationSettings from "@/pages/notification-settings";
 import Advice from "@/pages/advice";
+import AccountSettings from "@/pages/account-settings";
+import Billing from "@/pages/billing";
 import NotFound from "@/pages/not-found";
 
 function Router() {
   const [location] = useLocation();
-  const showNavigation = !['/', '/onboarding', '/login', '/assessment', '/preferences', '/notification-settings', '/advice'].includes(location);
+  const showNavigation = !['/', '/onboarding', '/login', '/assessment', '/preferences', '/notification-settings', '/advice', '/account-settings', '/billing'].includes(location);
 
   return (
     <div className="relative">
@@ -37,6 +39,8 @@ function Router() {
         <Route path="/preferences" component={Preferences} />
         <Route path="/notification-settings" component={NotificationSettings} />
         <Route path="/advice" component={Advice} />
+        <Route path="/account-settings" component={AccountSettings} />
+        <Route path="/billing" component={Billing} />
         <Route component={NotFound} />
       </Switch>
       {showNavigation && <Navigation />}
