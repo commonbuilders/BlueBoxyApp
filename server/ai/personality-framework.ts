@@ -1699,6 +1699,43 @@ export function getPersonalityTypeByName(name: string): PersonalityType | null {
   return null;
 }
 
+const DISPLAY_NAME_TO_TYPE: Record<string, PersonalityType> = {
+  'The Nurturing Connector': PersonalityType.NURTURING_CONNECTOR,
+  'Nurturing Connector': PersonalityType.NURTURING_CONNECTOR,
+  'The Devoted Caregiver': PersonalityType.DEVOTED_CAREGIVER,
+  'Devoted Caregiver': PersonalityType.DEVOTED_CAREGIVER,
+  'The Thoughtful Analyst': PersonalityType.THOUGHTFUL_ANALYST,
+  'Thoughtful Analyst': PersonalityType.THOUGHTFUL_ANALYST,
+  'Thoughtful Harmonizer': PersonalityType.THOUGHTFUL_ANALYST,
+  'The Practical Partner': PersonalityType.PRACTICAL_PARTNER,
+  'Practical Partner': PersonalityType.PRACTICAL_PARTNER,
+  'The Independent Achiever': PersonalityType.INDEPENDENT_ACHIEVER,
+  'Independent Achiever': PersonalityType.INDEPENDENT_ACHIEVER,
+  'The Adventure Companion': PersonalityType.ADVENTURE_COMPANION,
+  'Adventure Companion': PersonalityType.ADVENTURE_COMPANION,
+  'The Selective Intimate': PersonalityType.SELECTIVE_INTIMATE,
+  'Selective Intimate': PersonalityType.SELECTIVE_INTIMATE,
+  'The Loyal Supporter': PersonalityType.LOYAL_SUPPORTER,
+  'Loyal Supporter': PersonalityType.LOYAL_SUPPORTER,
+};
+
+export function normalizePersonalityType(input: string): PersonalityType {
+  if (Object.values(PersonalityType).includes(input as PersonalityType)) {
+    return input as PersonalityType;
+  }
+  
+  if (DISPLAY_NAME_TO_TYPE[input]) {
+    return DISPLAY_NAME_TO_TYPE[input];
+  }
+  
+  const typeByName = getPersonalityTypeByName(input);
+  if (typeByName) {
+    return typeByName;
+  }
+  
+  return PersonalityType.NURTURING_CONNECTOR;
+}
+
 export function mapAssessmentToPersonalityType(assessmentResponses: Record<string, any>): PersonalityType {
   const scores: Record<PersonalityType, number> = {
     [PersonalityType.NURTURING_CONNECTOR]: 0,

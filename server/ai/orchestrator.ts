@@ -7,7 +7,7 @@
  * - Providing a unified API for the rest of the application
  */
 
-import { PersonalityType, getPersonalityProfile, getAllPersonalityTypes, PersonalityProfile } from './personality-framework';
+import { PersonalityType, getPersonalityProfile, getAllPersonalityTypes, PersonalityProfile, normalizePersonalityType } from './personality-framework';
 import { aiTrainingService, AIResponse, UserContext } from './training-service';
 import { aiLearningSystem, FeedbackData, LearningInsights, UserLearningProfile } from './learning-system';
 import { db } from '../db';
@@ -54,7 +54,7 @@ export class AIOrchestrator {
         return this.errorResponse('User not found');
       }
 
-      const personalityType = user.personalityType as PersonalityType || 'nurturing_connector';
+      const personalityType = normalizePersonalityType(user.personalityType || 'nurturing_connector');
       
       const contextUsed: string[] = [];
       let learningApplied = false;
@@ -177,7 +177,7 @@ export class AIOrchestrator {
       const user = await this.getUserData(userId);
       if (!user) return null;
       
-      const personalityType = user.personalityType as PersonalityType || 'nurturing_connector';
+      const personalityType = normalizePersonalityType(user.personalityType || 'nurturing_connector');
       return await aiLearningSystem.analyzeLearning(userId, personalityType);
     } catch (error) {
       console.error('Error getting learning insights:', error);
@@ -236,7 +236,7 @@ export class AIOrchestrator {
       };
     }
 
-    const personalityType = user.personalityType as PersonalityType || 'nurturing_connector';
+    const personalityType = normalizePersonalityType(user.personalityType || 'nurturing_connector');
     const profile = getPersonalityProfile(personalityType);
     
     const currentHour = new Date().getHours();

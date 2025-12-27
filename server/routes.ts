@@ -953,16 +953,18 @@ export async function registerRoutes(app: Express) {
   // Get relationship advice using AI
   app.post("/api/ai/advice", async (req, res) => {
     try {
-      const { userId, question } = req.body;
+      const { userId, question, topic } = req.body;
       
       if (!userId) {
         return res.status(400).json({ error: "userId is required" });
       }
 
+      const adviceQuestion = question || topic;
+      
       const response = await aiOrchestrator.processRequest({
         userId: parseInt(userId),
         feature: 'advice',
-        specificRequest: question,
+        specificRequest: adviceQuestion,
       });
 
       res.json(response);
