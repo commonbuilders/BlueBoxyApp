@@ -95,14 +95,14 @@ export default function NotificationSettings() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-purple-400" />
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-blue-400" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 pb-24">
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 pb-24">
       <div className="sticky top-0 z-50 backdrop-blur-md bg-slate-900/80 border-b border-white/10">
         <div className="max-w-lg mx-auto px-4 py-4 flex items-center gap-3">
           <Button
@@ -125,8 +125,8 @@ export default function NotificationSettings() {
         <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
           <CardHeader>
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center">
-                <Bell className="w-5 h-5 text-purple-400" />
+              <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center">
+                <Bell className="w-5 h-5 text-blue-400" />
               </div>
               <div>
                 <CardTitle className="text-white">Push Notifications</CardTitle>
@@ -181,7 +181,7 @@ export default function NotificationSettings() {
                 onClick={() => setPreferences(prev => ({ ...prev, notificationFrequency: option.value as 'low' | 'medium' | 'high' }))}
                 className={`p-4 rounded-lg border cursor-pointer transition-all ${
                   preferences.notificationFrequency === option.value
-                    ? 'border-purple-500 bg-purple-500/20'
+                    ? 'border-blue-500 bg-blue-500/20'
                     : 'border-white/10 bg-white/5 hover:bg-white/10'
                 }`}
                 data-testid={`frequency-${option.value}`}
@@ -193,7 +193,7 @@ export default function NotificationSettings() {
                   </div>
                   <div className={`w-4 h-4 rounded-full border-2 ${
                     preferences.notificationFrequency === option.value
-                      ? 'border-purple-500 bg-purple-500'
+                      ? 'border-blue-500 bg-blue-500'
                       : 'border-white/30'
                   }`} />
                 </div>
@@ -266,7 +266,7 @@ export default function NotificationSettings() {
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-r from-purple-500/20 to-pink-500/20 border-purple-500/30 backdrop-blur-sm">
+        <Card className="bg-gradient-to-r from-blue-500/20 to-cyan-500/20 border-blue-500/30 backdrop-blur-sm">
           <CardContent className="pt-6">
             <div className="text-center space-y-2">
               <h3 className="font-semibold text-white">How It Works</h3>
@@ -282,7 +282,7 @@ export default function NotificationSettings() {
         <Button
           onClick={handleSave}
           disabled={updateMutation.isPending}
-          className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white py-6 rounded-xl font-semibold"
+          className="w-full bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white py-6 rounded-xl font-semibold"
           data-testid="button-save"
         >
           {updateMutation.isPending ? (
