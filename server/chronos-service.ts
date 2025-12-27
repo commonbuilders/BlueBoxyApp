@@ -2,6 +2,23 @@ import cron from 'node-cron';
 import { db } from './db';
 import { notifications, users, partners, userPreferences } from '@shared/schema';
 import { eq, and, desc, isNotNull } from 'drizzle-orm';
+import { normalizePersonalityType, PersonalityType } from './ai/personality-framework';
+
+const TYPE_TO_DISPLAY_NAME: Record<PersonalityType, string> = {
+  [PersonalityType.NURTURING_CONNECTOR]: "Nurturing Connector",
+  [PersonalityType.DEVOTED_CAREGIVER]: "Devoted Caregiver",
+  [PersonalityType.THOUGHTFUL_ANALYST]: "Thoughtful Analyst",
+  [PersonalityType.PRACTICAL_PARTNER]: "Practical Partner",
+  [PersonalityType.INDEPENDENT_ACHIEVER]: "Independent Achiever",
+  [PersonalityType.ADVENTURE_COMPANION]: "Adventure Companion",
+  [PersonalityType.SELECTIVE_INTIMATE]: "Selective Intimate",
+  [PersonalityType.LOYAL_SUPPORTER]: "Loyal Supporter",
+};
+
+function normalizeToDisplayName(personalityType: string | null): string {
+  const normalized = normalizePersonalityType(personalityType || "nurturing_connector");
+  return TYPE_TO_DISPLAY_NAME[normalized] || "Nurturing Connector";
+}
 
 interface NotificationRule {
   personalityType: string;
@@ -201,8 +218,9 @@ export const runNotificationScheduler = () => {
           quietHoursEnd: user.quietHoursEnd || '07:00'
         };
 
+        const normalizedDisplayName = normalizeToDisplayName(user.partnerPersonalityType);
         const applicableRules = NOTIFICATION_RULES.filter(
-          rule => rule.personalityType === user.partnerPersonalityType
+          rule => rule.personalityType === normalizedDisplayName
         );
 
         for (const rule of applicableRules) {
@@ -252,15 +270,17 @@ const sendPushNotification = async (
 };
 
 export const getNotificationRulesForPersonality = (personalityType: string): NotificationRule[] => {
-  return NOTIFICATION_RULES.filter(rule => rule.personalityType === personalityType);
+  const normalizedDisplayName = normalizeToDisplayName(personalityType);
+  return NOTIFICATION_RULES.filter(rule => rule.personalityType === normalizedDisplayName);
 };
 
 export const getUpcomingNotifications = (personalityType: string, currentTime: Date = new Date()): NotificationRule[] => {
   const currentDay = currentTime.getDay();
   const currentHour = currentTime.getHours();
+  const normalizedDisplayName = normalizeToDisplayName(personalityType);
   
   return NOTIFICATION_RULES.filter(rule => {
-    if (rule.personalityType !== personalityType) return false;
+    if (rule.personalityType !== normalizedDisplayName) return false;
     if (!rule.dayOfWeek.includes(currentDay)) return false;
     return rule.startHour >= currentHour;
   });

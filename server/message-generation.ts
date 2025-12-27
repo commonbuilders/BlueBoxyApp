@@ -1,5 +1,21 @@
 import OpenAI from "openai";
 import type { User } from "@shared/schema";
+import { normalizePersonalityType, PersonalityType } from "./ai/personality-framework";
+
+const TYPE_TO_DISPLAY_NAME: Record<PersonalityType, string> = {
+  [PersonalityType.NURTURING_CONNECTOR]: "Nurturing Connector",
+  [PersonalityType.DEVOTED_CAREGIVER]: "Devoted Caregiver",
+  [PersonalityType.THOUGHTFUL_ANALYST]: "Thoughtful Analyst",
+  [PersonalityType.PRACTICAL_PARTNER]: "Practical Partner",
+  [PersonalityType.INDEPENDENT_ACHIEVER]: "Independent Achiever",
+  [PersonalityType.ADVENTURE_COMPANION]: "Adventure Companion",
+  [PersonalityType.SELECTIVE_INTIMATE]: "Selective Intimate",
+  [PersonalityType.LOYAL_SUPPORTER]: "Loyal Supporter",
+};
+
+function getDisplayName(type: PersonalityType): string {
+  return TYPE_TO_DISPLAY_NAME[type] || "Nurturing Connector";
+}
 
 // Message Categories
 export const MESSAGE_CATEGORIES = {
@@ -79,8 +95,9 @@ export async function generatePersonalizedMessages(
     const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
     
     const category = MESSAGE_CATEGORIES[request.category];
-    const personalityType = user.personalityType || "Thoughtful Harmonizer";
-    const personalityTrait = PERSONALITY_TYPES[personalityType as keyof typeof PERSONALITY_TYPES];
+    const normalizedType = normalizePersonalityType(user.personalityType || "nurturing_connector");
+    const personalityType = getDisplayName(normalizedType);
+    const personalityTrait = PERSONALITY_TYPES[personalityType as keyof typeof PERSONALITY_TYPES] || "Warm, emotionally expressive, caring";
     const partnerName = user.partnerName || "your partner";
     const timeOfDay = request.timeOfDay || "any time";
 
@@ -168,12 +185,17 @@ Generate messages that integrate these frameworks naturally, making the partner 
       messages: [],
       context: {
         category: MESSAGE_CATEGORIES[request.category].label,
-        personalityType: user.personalityType || "Thoughtful Harmonizer",
+        personalityType: normalizeAndGetDisplayName(user.personalityType),
         partnerName: user.partnerName || "your partner"
       },
       error: "Sorry, I was unable to give you a message at this time."
     };
   }
+}
+
+function normalizeAndGetDisplayName(personalityType: string | null): string {
+  const normalized = normalizePersonalityType(personalityType || "nurturing_connector");
+  return getDisplayName(normalized);
 }
 
 function buildPromptForCategory(

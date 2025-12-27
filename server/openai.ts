@@ -1,7 +1,28 @@
 import OpenAI from "openai";
+import { normalizePersonalityType, PersonalityType } from "./ai/personality-framework";
 
 if (!process.env.OPENAI_API_KEY) {
   throw new Error("OPENAI_API_KEY environment variable is required");
+}
+
+const TYPE_TO_DISPLAY_NAME: Record<PersonalityType, string> = {
+  [PersonalityType.NURTURING_CONNECTOR]: "Nurturing Connector",
+  [PersonalityType.DEVOTED_CAREGIVER]: "Devoted Caregiver",
+  [PersonalityType.THOUGHTFUL_ANALYST]: "Thoughtful Analyst",
+  [PersonalityType.PRACTICAL_PARTNER]: "Practical Partner",
+  [PersonalityType.INDEPENDENT_ACHIEVER]: "Independent Achiever",
+  [PersonalityType.ADVENTURE_COMPANION]: "Adventure Companion",
+  [PersonalityType.SELECTIVE_INTIMATE]: "Selective Intimate",
+  [PersonalityType.LOYAL_SUPPORTER]: "Loyal Supporter",
+};
+
+function getDisplayName(type: PersonalityType): string {
+  return TYPE_TO_DISPLAY_NAME[type] || "Nurturing Connector";
+}
+
+function normalizeAndGetDisplayName(personalityType: string | null): string {
+  const normalized = normalizePersonalityType(personalityType || "nurturing_connector");
+  return getDisplayName(normalized);
 }
 
 const openai = new OpenAI({
@@ -285,7 +306,7 @@ export async function generateAIPoweredRecommendations({
   const prompt = `Create personalized date recommendations for ${user.name} and ${user.partnerName}.
 
 User Context:
-- Personality Type: ${user.personalityType || "Thoughtful Harmonizer"}
+- Personality Type: ${normalizeAndGetDisplayName(user.personalityType)}
 - Relationship Duration: ${user.relationshipDuration}
 - Location: ${location ? `${location.latitude}, ${location.longitude}` : "Location not provided"}
 - Preferred Category: ${category}
