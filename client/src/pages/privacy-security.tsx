@@ -60,7 +60,6 @@ export default function PrivacySecurity() {
         </button>
         <h2 className="text-xl font-semibold">Privacy & Security</h2>
       </div>
-
       <div className="text-center mb-6">
         <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-primary to-blue-500 rounded-full mb-4">
           <Shield className="w-8 h-8 text-white" />
@@ -70,7 +69,6 @@ export default function PrivacySecurity() {
           BlueBoxy is committed to protecting your personal information and maintaining your trust.
         </p>
       </div>
-
       <div className="space-y-4">
         {sections.map((section, index) => {
           const IconComponent = section.icon;
@@ -93,11 +91,8 @@ export default function PrivacySecurity() {
           );
         })}
       </div>
-
       <div className="mt-8 p-4 bg-muted/50 rounded-2xl">
-        <p className="text-xs text-muted-foreground text-center">
-          Last updated: December 2024
-        </p>
+        <p className="text-xs text-muted-foreground text-center">Last updated: December 2025</p>
         <p className="text-xs text-muted-foreground text-center mt-2">
           For questions about our privacy practices, contact us at privacy@blueboxy.com
         </p>
