@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { ArrowLeft, User, Edit, RefreshCw, Bell, Lock, ChevronRight, HelpCircle, Settings } from "lucide-react";
+import { ArrowLeft, User, Edit, RefreshCw, Bell, ChevronRight, HelpCircle, Settings } from "lucide-react";
 import { useNavigationHistory } from "@/hooks/useNavigationHistory";
 
 export default function Profile() {
@@ -184,14 +184,6 @@ export default function Profile() {
           <div className="flex items-center">
             <Bell className="w-5 h-5 mr-3" />
             <span>Notification Settings</span>
-          </div>
-          <ChevronRight className="w-5 h-5 text-muted-foreground" />
-        </button>
-        
-        <button className="w-full control-btn p-4 rounded-2xl flex items-center justify-between border-0">
-          <div className="flex items-center">
-            <Lock className="w-5 h-5 mr-3" />
-            <span>Privacy & Security</span>
           </div>
           <ChevronRight className="w-5 h-5 text-muted-foreground" />
         </button>

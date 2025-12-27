@@ -1,6 +1,6 @@
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, CreditCard, LogOut, ChevronRight } from "lucide-react";
+import { ArrowLeft, CreditCard, LogOut, ChevronRight, Shield } from "lucide-react";
 
 export default function AccountSettings() {
   const [, setLocation] = useLocation();
@@ -35,6 +35,18 @@ export default function AccountSettings() {
           <div className="flex items-center">
             <CreditCard className="w-5 h-5 mr-3" />
             <span>Billing</span>
+          </div>
+          <ChevronRight className="w-5 h-5 text-muted-foreground" />
+        </button>
+        
+        <button 
+          className="w-full control-btn p-4 rounded-2xl flex items-center justify-between border-0 hover:bg-[var(--hover-subtle)] hover:text-[var(--hover-text)] transition-colors"
+          onClick={() => setLocation("/privacy-security")}
+          data-testid="button-privacy-security"
+        >
+          <div className="flex items-center">
+            <Shield className="w-5 h-5 mr-3" />
+            <span>Privacy & Security</span>
           </div>
           <ChevronRight className="w-5 h-5 text-muted-foreground" />
         </button>
