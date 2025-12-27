@@ -1,9 +1,21 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Send, MessageCircle, Sparkles, Loader2 } from "lucide-react";
+import { ArrowLeft, Send, MessageCircle, Sparkles, Loader2, Heart, Brain, Clock, Gift, Coffee, Star } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
+
+const THINKING_TIPS = [
+  { icon: Heart, text: "Analyzing her love language preferences..." },
+  { icon: Brain, text: "Understanding her communication style..." },
+  { icon: Clock, text: "Considering the best timing for connection..." },
+  { icon: Gift, text: "Finding meaningful gesture ideas..." },
+  { icon: Coffee, text: "Crafting personalized conversation starters..." },
+  { icon: Star, text: "Tailoring advice to her personality..." },
+  { icon: Heart, text: "Building emotional connection strategies..." },
+  { icon: Brain, text: "Processing relationship dynamics..." },
+  { icon: Sparkles, text: "Generating thoughtful recommendations..." },
+];
 
 interface Message {
   id: string;
@@ -82,6 +94,7 @@ export default function Advice() {
   const userId = localStorage.getItem("userId");
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState("");
+  const [thinkingTipIndex, setThinkingTipIndex] = useState(0);
 
   const { data: user } = useQuery({
     queryKey: [`/api/user/profile`, userId],
@@ -139,6 +152,18 @@ export default function Advice() {
       }]);
     }
   });
+
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (askAdviceMutation.isPending) {
+      interval = setInterval(() => {
+        setThinkingTipIndex(prev => (prev + 1) % THINKING_TIPS.length);
+      }, 2000);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [askAdviceMutation.isPending]);
 
   const handleSendMessage = (question: string) => {
     if (!question.trim()) return;
@@ -241,10 +266,26 @@ export default function Advice() {
             
             {askAdviceMutation.isPending && (
               <div className="flex justify-start">
-                <div className="glass-card p-4 rounded-2xl">
-                  <div className="flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span className="text-sm text-muted-foreground">Thinking...</span>
+                <div className="glass-card p-4 rounded-2xl min-w-[280px]">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary/30 to-blue-500/30 flex items-center justify-center animate-pulse">
+                      {(() => {
+                        const CurrentIcon = THINKING_TIPS[thinkingTipIndex].icon;
+                        return <CurrentIcon className="w-5 h-5 text-primary" />;
+                      })()}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Loader2 className="w-3 h-3 animate-spin text-primary" />
+                        <span className="text-xs font-medium text-primary">Thinking...</span>
+                      </div>
+                      <p 
+                        key={thinkingTipIndex}
+                        className="text-sm text-muted-foreground animate-fade-in"
+                      >
+                        {THINKING_TIPS[thinkingTipIndex].text}
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
