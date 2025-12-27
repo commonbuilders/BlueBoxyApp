@@ -167,6 +167,114 @@ export class GrokAIService {
     }
   }
   
+  // Extract relevant preferences for a category
+  private extractCategoryPreferences(category: string, preferences: any): string {
+    if (!preferences) return '';
+    
+    const prefDetails: string[] = [];
+    
+    // Handle preferences stored as object with questionId keys
+    const prefs = preferences || {};
+    
+    switch (category) {
+      case 'dining':
+        if (prefs['dining-cuisine']?.value) {
+          const cuisines = Array.isArray(prefs['dining-cuisine'].value) 
+            ? prefs['dining-cuisine'].value.join(', ')
+            : prefs['dining-cuisine'].value;
+          prefDetails.push(`Preferred cuisines: ${cuisines}`);
+        }
+        if (prefs['dining-atmosphere']?.value) {
+          const atmospheres = Array.isArray(prefs['dining-atmosphere'].value)
+            ? prefs['dining-atmosphere'].value.join(', ')
+            : prefs['dining-atmosphere'].value;
+          prefDetails.push(`Preferred atmospheres: ${atmospheres}`);
+        }
+        if (prefs['dining-budget']?.value) {
+          prefDetails.push(`Budget: ${prefs['dining-budget'].value} per person`);
+        }
+        break;
+        
+      case 'outdoor':
+        if (prefs['outdoor-type']?.value) {
+          const activities = Array.isArray(prefs['outdoor-type'].value)
+            ? prefs['outdoor-type'].value.join(', ')
+            : prefs['outdoor-type'].value;
+          prefDetails.push(`Preferred outdoor activities: ${activities}`);
+        }
+        if (prefs['outdoor-activity-level']?.value) {
+          const level = prefs['outdoor-activity-level'].value;
+          const levelLabels = ['Very relaxed', 'Somewhat relaxed', 'Moderate', 'Fairly active', 'Very active'];
+          prefDetails.push(`Activity level: ${levelLabels[level - 1] || 'Moderate'}`);
+        }
+        if (prefs['outdoor-weather']?.value !== undefined) {
+          prefDetails.push(prefs['outdoor-weather'].value ? 'Enjoys outdoor activities in any weather' : 'Prefers good weather for outdoor activities');
+        }
+        break;
+        
+      case 'cultural':
+        if (prefs['cultural-type']?.value) {
+          const types = Array.isArray(prefs['cultural-type'].value)
+            ? prefs['cultural-type'].value.join(', ')
+            : prefs['cultural-type'].value;
+          prefDetails.push(`Cultural interests: ${types}`);
+        }
+        if (prefs['cultural-learning']?.value) {
+          const level = prefs['cultural-learning'].value;
+          const levelLabels = ['Not interested', 'Slightly interested', 'Moderately interested', 'Very interested', 'Extremely interested'];
+          prefDetails.push(`Learning interest: ${levelLabels[level - 1] || 'Moderate'}`);
+        }
+        if (prefs['entertainment-type']?.value) {
+          const entertainment = Array.isArray(prefs['entertainment-type'].value)
+            ? prefs['entertainment-type'].value.join(', ')
+            : prefs['entertainment-type'].value;
+          prefDetails.push(`Entertainment preferences: ${entertainment}`);
+        }
+        break;
+        
+      case 'active':
+        if (prefs['active-type']?.value) {
+          const activities = Array.isArray(prefs['active-type'].value)
+            ? prefs['active-type'].value.join(', ')
+            : prefs['active-type'].value;
+          prefDetails.push(`Preferred active activities: ${activities}`);
+        }
+        if (prefs['active-intensity']?.value) {
+          const level = prefs['active-intensity'].value;
+          const levelLabels = ['Very light', 'Light', 'Moderate', 'Intense', 'Very intense'];
+          prefDetails.push(`Intensity preference: ${levelLabels[level - 1] || 'Moderate'}`);
+        }
+        break;
+        
+      case 'recommended':
+      case 'near_me':
+        // For general recommendations, include a mix of preferences
+        if (prefs['general-time']?.value) {
+          prefDetails.push(`Preferred time: ${prefs['general-time'].value}`);
+        }
+        if (prefs['general-duration']?.value) {
+          prefDetails.push(`Date duration: ${prefs['general-duration'].value}`);
+        }
+        if (prefs['general-novelty']?.value) {
+          const level = prefs['general-novelty'].value;
+          const levelLabels = ['Not important', 'Slightly important', 'Moderately important', 'Very important', 'Extremely important'];
+          prefDetails.push(`New experiences importance: ${levelLabels[level - 1] || 'Moderate'}`);
+        }
+        if (prefs['dining-budget']?.value) {
+          prefDetails.push(`Typical budget: ${prefs['dining-budget'].value} per person`);
+        }
+        if (prefs['entertainment-crowd']?.value) {
+          const crowd = Array.isArray(prefs['entertainment-crowd'].value)
+            ? prefs['entertainment-crowd'].value.join(', ')
+            : prefs['entertainment-crowd'].value;
+          prefDetails.push(`Crowd preference: ${crowd}`);
+        }
+        break;
+    }
+    
+    return prefDetails.length > 0 ? `\n\nUser Preferences:\n${prefDetails.join('\n')}` : '';
+  }
+  
   // Build activity-specific prompts
   private buildActivityPrompt(
     category: string,
@@ -178,22 +286,28 @@ export class GrokAIService {
     const basePrompt = `Generate 3 real, specific ${category} recommendations for a couple's date within ${radius} miles of coordinates ${location.latitude}, ${location.longitude}.`;
     
     const categoryPrompts = {
-      recommended: `Focus on highly-rated, personality-matched activities based on ${personalityType} personality type.`,
-      near_me: `Prioritize proximity and quality. Include the closest high-quality options.`,
-      dining: `Include restaurants, cafes, and unique food experiences. Consider cuisine variety and ambiance.`,
-      outdoor: `Focus on parks, hiking trails, and outdoor activities suitable for couples.`,
-      cultural: `Include museums, galleries, theaters, and enriching cultural experiences.`,
-      active: `Focus on fitness activities, sports, and active pursuits suitable for couples.`,
+      recommended: `Focus on highly-rated, personality-matched activities based on ${personalityType || 'their'} personality type. Mix different types of activities for variety.`,
+      near_me: `Prioritize proximity and quality. Include the closest high-quality options that match their preferences.`,
+      dining: `Include restaurants, cafes, and unique food experiences that match their cuisine and atmosphere preferences.`,
+      outdoor: `Focus on parks, hiking trails, and outdoor activities suitable for couples that match their activity level.`,
+      cultural: `Include museums, galleries, theaters, and enriching cultural experiences that align with their interests.`,
+      active: `Focus on fitness activities, sports, and active pursuits suitable for couples at their preferred intensity level.`,
       drinks: `Include bars, cafes, and beverage-focused venues with great atmospheres.`
     };
     
+    // Extract user preferences for this category
+    const preferencesContext = this.extractCategoryPreferences(category, preferences);
+    
     return `${basePrompt} ${categoryPrompts[category as keyof typeof categoryPrompts] || categoryPrompts.recommended}
+    ${preferencesContext}
+    
+    IMPORTANT: Use the user preferences above to personalize recommendations. Match their budget, activity levels, and specific interests.
     
     Return a JSON array with exactly this structure for each recommendation:
     {
       "id": "unique_id",
       "name": "Establishment Name",
-      "description": "Brief engaging description",
+      "description": "Brief engaging description explaining why this matches their preferences",
       "category": "${category}",
       "rating": 4.5,
       "distance": 2.3,
@@ -202,10 +316,10 @@ export class GrokAIService {
       "phone": "phone number",
       "website": "website if available",
       "specialties": ["specialty1", "specialty2"],
-      "atmosphere": "atmosphere description",
-      "estimatedCost": "cost estimate",
-      "recommendedTime": "best time to visit",
-      "personalityMatch": "why this matches ${personalityType} personality"
+      "atmosphere": "atmosphere description matching their preferences",
+      "estimatedCost": "cost estimate within their budget",
+      "recommendedTime": "best time to visit based on their preferred time",
+      "personalityMatch": "why this matches ${personalityType || 'their'} personality and stated preferences"
     }
     
     Ensure all locations are real and within the specified radius. Return only the JSON array.`;
