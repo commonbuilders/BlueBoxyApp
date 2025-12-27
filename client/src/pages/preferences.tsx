@@ -305,7 +305,7 @@ export default function Preferences() {
 
   if (currentQuestionIndex === 0 && !userLocation && !locationError) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-900 via-purple-900 to-pink-900 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gradient-to-br from-blue-950 via-blue-900 to-blue-800 flex items-center justify-center p-4">
         <Card className="w-full max-w-md bg-[#ffffff0a] backdrop-blur-sm border-white/20 text-white">
           <CardHeader className="text-center">
             <div className="flex items-center justify-between mb-4">
@@ -319,7 +319,7 @@ export default function Preferences() {
               </Button>
               <div className="flex-1" />
             </div>
-            <div className="mx-auto mb-4 w-16 h-16 bg-gradient-to-r from-pink-500 to-purple-500 rounded-full flex items-center justify-center">
+            <div className="mx-auto mb-4 w-16 h-16 bg-gradient-to-r from-blue-500 to-blue-400 rounded-full flex items-center justify-center">
               <MapPin className="w-8 h-8" />
             </div>
             <CardTitle className="text-2xl font-bold">
@@ -337,7 +337,7 @@ export default function Preferences() {
               <Button
                 onClick={handleLocationRequest}
                 disabled={isGettingLocation}
-                className="w-full bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600"
+                className="w-full bg-gradient-to-r from-blue-600 to-blue-400 hover:from-blue-700 hover:to-blue-500"
               >
                 {isGettingLocation ? (
                   <>
@@ -366,7 +366,7 @@ export default function Preferences() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-900 via-purple-900 to-pink-900 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-blue-950 via-blue-900 to-blue-800 flex items-center justify-center p-4">
       <Card className="w-full max-w-2xl bg-[#ffffff0a] backdrop-blur-sm border-white/20 text-white">
         <CardHeader>
           <div className="flex items-center justify-between mb-2">
@@ -390,7 +390,7 @@ export default function Preferences() {
           </div>
           <div className="w-full bg-white/10 rounded-full h-2 mt-2">
             <div 
-              className="bg-gradient-to-r from-pink-500 to-purple-500 h-2 rounded-full transition-all duration-300"
+              className="bg-gradient-to-r from-blue-500 to-blue-400 h-2 rounded-full transition-all duration-300"
               style={{ width: `${((currentQuestionIndex + 1) / preferenceQuestions.length) * 100}%` }}
             />
           </div>
@@ -417,7 +417,7 @@ export default function Preferences() {
             <Button
               onClick={handleNext}
               disabled={!hasAnswered || isSubmitting}
-              className="bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600"
+              className="bg-gradient-to-r from-blue-600 to-blue-400 hover:from-blue-700 hover:to-blue-500"
             >
               {isSubmitting ? (
                 <>
