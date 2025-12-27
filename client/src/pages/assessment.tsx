@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -9,6 +9,7 @@ import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { determinePersonalityType } from "@/lib/personality-types";
+import { queryClient } from "@/lib/queryClient";
 
 const assessmentQuestions = [
   {
@@ -68,18 +69,22 @@ export default function Assessment() {
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [responses, setResponses] = useState<Record<number, string>>({});
   const [, setLocation] = useLocation();
+  const searchString = useSearch();
   const { toast } = useToast();
 
   const userId = localStorage.getItem("userId");
   const userData = JSON.parse(localStorage.getItem("userData") || "null");
   
-  // Redirect to dashboard if user already has completed assessment
+  // Check if this is a retake
+  const isRetake = searchString.includes("retake=true");
+  
+  // Redirect to dashboard if user already has completed assessment (but not if retaking)
   const isAuthenticated = localStorage.getItem("isAuthenticated") === "true";
   useEffect(() => {
-    if (isAuthenticated && userData && userData.personalityType) {
+    if (!isRetake && isAuthenticated && userData && userData.personalityType) {
       setLocation("/dashboard");
     }
-  }, [isAuthenticated, userData, setLocation]);
+  }, [isAuthenticated, userData, setLocation, isRetake]);
 
   const saveAssessmentMutation = useMutation({
     mutationFn: async (assessmentData: any) => {
@@ -133,9 +138,14 @@ export default function Assessment() {
       }
     },
     onSuccess: (data) => {
+      // Invalidate user profile cache to refresh personality type
+      queryClient.invalidateQueries({ queryKey: ['/api/user/profile'] });
+      
       toast({
-        title: "Assessment Complete!",
-        description: "Your personality analysis is ready! View your personalized recommendations.",
+        title: isRetake ? "Assessment Updated!" : "Assessment Complete!",
+        description: isRetake 
+          ? "Your partner's personality profile has been updated with the new results."
+          : "Your personality analysis is ready! View your personalized recommendations.",
       });
       setLocation("/dashboard");
     },
@@ -156,64 +166,103 @@ export default function Assessment() {
   };
 
   const calculatePersonalityType = (responses: Record<number, string>): string => {
-    // Simple personality type calculation based on responses
     const values = Object.values(responses);
     
-    // Count traits based on responses
-    const traits = {
-      thoughtful: 0,
-      emotional: 0,
-      practical: 0,
-      social: 0,
-      independent: 0,
-      nurturing: 0,
-      adventurous: 0,
-      quiet: 0
+    // Count traits based on responses - mapped to the 8 women psychology personality types
+    const traits: Record<string, number> = {
+      nurturing_connector: 0,
+      devoted_caregiver: 0,
+      thoughtful_analyst: 0,
+      practical_partner: 0,
+      independent_achiever: 0,
+      adventure_companion: 0,
+      selective_intimate: 0,
+      loyal_supporter: 0
     };
     
     values.forEach(value => {
       switch(value) {
+        // Nurturing Connector: warm, emotionally expressive, caring
         case 'talk_through':
-        case 'thoughtful_gestures':
-        case 'small_groups':
-          traits.thoughtful++;
-          break;
-        case 'physical_touch':
         case 'emotional_support':
         case 'being_present':
-          traits.emotional++;
+          traits.nurturing_connector += 2;
+          traits.loyal_supporter += 1;
           break;
-        case 'asks_for_input':
+        
+        // Devoted Caregiver: thoughtful, service-oriented, attentive
+        case 'acts_service':
         case 'solving_problems':
-          traits.practical++;
+        case 'thoughtful_gestures':
+          traits.devoted_caregiver += 2;
+          traits.practical_partner += 1;
           break;
+        
+        // Thoughtful Analyst: intellectual, detailed, meaningful conversations
+        case 'thinks_logically':
+        case 'takes_time':
+        case 'one_on_one':
+          traits.thoughtful_analyst += 2;
+          traits.selective_intimate += 1;
+          break;
+        
+        // Practical Partner: straightforward, solution-focused, reliable
+        case 'asks_for_input':
+          traits.practical_partner += 2;
+          traits.devoted_caregiver += 1;
+          break;
+        
+        // Independent Achiever: confident, goal-oriented, encouraging
+        case 'alone_time':
+        case 'goes_with_gut':
+          traits.independent_achiever += 2;
+          traits.adventure_companion += 1;
+          break;
+        
+        // Adventure Companion: energetic, spontaneous, fun-loving
+        case 'distraction':
         case 'large_gatherings':
-          traits.social++;
+          traits.adventure_companion += 2;
+          traits.nurturing_connector += 1;
           break;
+        
+        // Selective Intimate: private, deep, selective with emotions
         case 'observing':
-          traits.quiet++;
+        case 'small_groups':
+          traits.selective_intimate += 2;
+          traits.thoughtful_analyst += 1;
           break;
+        
+        // Loyal Supporter: steady, supportive, encouraging
+        case 'physical_touch':
+        case 'physical_comfort':
+        case 'quality_time':
+        case 'words_affirmation':
+          traits.loyal_supporter += 2;
+          traits.nurturing_connector += 1;
+          break;
+        
         default:
-          traits.thoughtful++;
+          traits.nurturing_connector += 1;
       }
     });
     
     // Determine dominant trait
     const maxTrait = Object.keys(traits).reduce((a, b) => traits[a] > traits[b] ? a : b);
     
-    // Map traits to personality types
-    const personalityMap = {
-      thoughtful: "Thoughtful Harmonizer",
-      emotional: "Emotional Connector", 
-      practical: "Practical Supporter",
-      social: "Social Butterfly",
-      independent: "Independent Thinker",
-      nurturing: "Nurturing Caregiver",
-      adventurous: "Adventure Seeker",
-      quiet: "Quiet Confidant"
+    // Map to display names for the 8 personality types
+    const personalityMap: Record<string, string> = {
+      nurturing_connector: "Nurturing Connector",
+      devoted_caregiver: "Devoted Caregiver",
+      thoughtful_analyst: "Thoughtful Analyst",
+      practical_partner: "Practical Partner",
+      independent_achiever: "Independent Achiever",
+      adventure_companion: "Adventure Companion",
+      selective_intimate: "Selective Intimate",
+      loyal_supporter: "Loyal Supporter"
     };
     
-    return personalityMap[maxTrait] || "Thoughtful Harmonizer";
+    return personalityMap[maxTrait] || "Nurturing Connector";
   };
 
   const handleNext = () => {
