@@ -1,4 +1,9 @@
-import axios from 'axios';
+import OpenAI from 'openai';
+
+// Initialize OpenAI client
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+});
 
 // Activity recommendation interface
 export interface ActivityRecommendation {
@@ -77,14 +82,14 @@ class RecommendationAlgorithm {
 }
 
 export class GrokAIService {
-  private apiKey: string;
   private algorithm = new RecommendationAlgorithm();
+  private useOpenAI: boolean;
   
   constructor() {
-    this.apiKey = process.env.GROK_API_KEY || process.env.XAI_API_KEY || '';
+    this.useOpenAI = !!process.env.OPENAI_API_KEY;
     
-    if (!this.apiKey) {
-      console.warn('Grok AI API key not found. Fallback recommendations will be used.');
+    if (!this.useOpenAI) {
+      console.warn('OpenAI API key not found. Fallback recommendations will be used.');
     }
   }
   
@@ -105,12 +110,12 @@ export class GrokAIService {
     
     try {
       // Check if AI service is available
-      if (!this.apiKey) {
+      if (!this.useOpenAI) {
         return this.getFallbackRecommendations(category, location);
       }
       
       const prompt = this.buildActivityPrompt(category, location, radius, preferences, personalityType);
-      const response = await this.callGrokAPI(prompt);
+      const response = await this.callOpenAIAPI(prompt);
       const recommendations = this.parseActivityResponse(response, category, location);
       
       // Update algorithm state
@@ -144,10 +149,15 @@ export class GrokAIService {
     const results: { [key: string]: ActivityRecommendation[] } = {};
     
     try {
+      // Check if AI service is available
+      if (!this.useOpenAI) {
+        return this.getFallbackDrinkRecommendations(drinkPreferences, location);
+      }
+      
       // Generate recommendations for each drink preference
       for (const preference of drinkPreferences) {
         const prompt = this.buildDrinkPrompt(preference, location, radius, personalityType);
-        const response = await this.callGrokAPI(prompt);
+        const response = await this.callOpenAIAPI(prompt);
         const recommendations = this.parseActivityResponse(response, 'drinks', location);
         results[preference] = recommendations.slice(0, 3); // Max 3 per preference
       }
@@ -348,33 +358,40 @@ export class GrokAIService {
     Return a JSON array with the same structure as activity recommendations, emphasizing drink specialties and atmosphere.`;
   }
   
-  // Call Grok AI API
-  private async callGrokAPI(prompt: string): Promise<string> {
-    if (!this.apiKey) {
-      throw new Error('Grok API key not available');
-    }
-    
-    const response = await axios.post(
-      'https://api.x.ai/v1/chat/completions',
-      {
-        messages: [
-          {
-            role: 'user',
-            content: prompt
-          }
-        ],
-        model: 'grok-3-mini',
-        temperature: 0.7
-      },
-      {
-        headers: {
-          'Authorization': `Bearer ${this.apiKey}`,
-          'Content-Type': 'application/json'
+  // Call OpenAI API for activity recommendations
+  private async callOpenAIAPI(prompt: string): Promise<string> {
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        {
+          role: "system",
+          content: "You are a location-based activity recommendation expert. You provide real, specific restaurant, venue, and activity recommendations based on actual places. Always respond with valid JSON arrays containing real establishments with accurate addresses and details."
+        },
+        {
+          role: "user",
+          content: prompt
         }
-      }
-    );
+      ],
+      response_format: { type: "json_object" },
+      temperature: 0.7,
+    });
     
-    return response.data.choices[0].message.content;
+    const content = response.choices[0].message.content || '{"recommendations": []}';
+    
+    // Parse and extract recommendations array
+    try {
+      const parsed = JSON.parse(content);
+      // Handle both direct array and wrapped object formats
+      if (Array.isArray(parsed)) {
+        return JSON.stringify(parsed);
+      } else if (parsed.recommendations) {
+        return JSON.stringify(parsed.recommendations);
+      } else {
+        return content;
+      }
+    } catch {
+      return content;
+    }
   }
   
   // Parse AI response into recommendations
