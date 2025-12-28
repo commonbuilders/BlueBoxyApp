@@ -98,6 +98,40 @@ class RecommendationAlgorithm {
   }
 }
 
+// Processed search parameters from AI interpretation
+interface ProcessedSearchParams {
+  radius: number;
+  radiusUnit: 'km' | 'miles';
+  category: string;
+  foursquareCategories: string;
+  searchQuery?: string;
+  filters: {
+    avoidChains: boolean;
+    outdoorSeating: boolean;
+    trendyArea: boolean;
+    recentOpening: boolean;
+    quietAtmosphere: boolean;
+    familyFriendly: boolean;
+    romanticVibe: boolean;
+    liveMusic: boolean;
+    petFriendly: boolean;
+  };
+  priceRange?: { min: number; max: number };
+  sortBy: 'RELEVANCE' | 'RATING' | 'DISTANCE' | 'POPULARITY';
+  uniquenessLevel: 'hidden_gems' | 'local_favorites' | 'popular' | 'any';
+}
+
+// Known chain names to filter out when uniqueness is preferred
+const CHAIN_NAMES = [
+  'starbucks', 'mcdonalds', 'burger king', 'wendys', 'subway', 'dunkin',
+  'taco bell', 'chipotle', 'panera', 'panda express', 'chick-fil-a',
+  'pizza hut', 'dominos', 'papa johns', 'kfc', 'popeyes', 'five guys',
+  'shake shack', 'in-n-out', 'whataburger', 'sonic', 'arbys', 'dennys',
+  'ihop', 'applebees', 'chilis', 'olive garden', 'red lobster', 'outback',
+  'texas roadhouse', 'buffalo wild wings', 'hooters', 'wingstop',
+  'costa coffee', 'pret a manger', 'tim hortons', 'krispy kreme'
+];
+
 export class GrokAIService {
   private algorithm = new RecommendationAlgorithm();
   private useOpenAI: boolean;
@@ -108,6 +142,191 @@ export class GrokAIService {
     if (!this.useOpenAI) {
       console.warn('OpenAI API key not found. Fallback recommendations will be used.');
     }
+  }
+
+  // AI-powered parameter processing
+  private async processSearchParameters(
+    category: string,
+    radius: number,
+    preferences: any,
+    personalityType?: string
+  ): Promise<ProcessedSearchParams> {
+    const baseParams: ProcessedSearchParams = {
+      radius: radius,
+      radiusUnit: 'miles',
+      category: category,
+      foursquareCategories: FOURSQUARE_CATEGORIES[category] || FOURSQUARE_CATEGORIES.recommended,
+      filters: {
+        avoidChains: false,
+        outdoorSeating: false,
+        trendyArea: false,
+        recentOpening: false,
+        quietAtmosphere: false,
+        familyFriendly: false,
+        romanticVibe: false,
+        liveMusic: false,
+        petFriendly: false,
+      },
+      sortBy: 'RELEVANCE',
+      uniquenessLevel: 'any',
+    };
+
+    // Extract preferences to determine filters
+    if (preferences) {
+      // Atmosphere preferences
+      const atmosphere = preferences['dining-atmosphere']?.value || preferences['atmosphere']?.value;
+      if (atmosphere) {
+        const atmosphereList = Array.isArray(atmosphere) ? atmosphere : [atmosphere];
+        baseParams.filters.quietAtmosphere = atmosphereList.some((a: string) => 
+          a.toLowerCase().includes('quiet') || a.toLowerCase().includes('intimate'));
+        baseParams.filters.romanticVibe = atmosphereList.some((a: string) => 
+          a.toLowerCase().includes('romantic') || a.toLowerCase().includes('cozy'));
+        baseParams.filters.trendyArea = atmosphereList.some((a: string) => 
+          a.toLowerCase().includes('trendy') || a.toLowerCase().includes('hip') || a.toLowerCase().includes('modern'));
+        baseParams.filters.liveMusic = atmosphereList.some((a: string) => 
+          a.toLowerCase().includes('live music') || a.toLowerCase().includes('entertainment'));
+      }
+
+      // Outdoor preference
+      const outdoorPref = preferences['outdoor-seating']?.value || preferences['seating']?.value;
+      if (outdoorPref && (outdoorPref === 'outdoor' || outdoorPref === 'patio' || outdoorPref === true)) {
+        baseParams.filters.outdoorSeating = true;
+      }
+
+      // Budget/price preferences
+      const budget = preferences['dining-budget']?.value || preferences['budget']?.value;
+      if (budget) {
+        if (budget.includes('$0-20') || budget.includes('budget') || budget.includes('cheap')) {
+          baseParams.priceRange = { min: 1, max: 2 };
+        } else if (budget.includes('$20-50') || budget.includes('moderate')) {
+          baseParams.priceRange = { min: 2, max: 3 };
+        } else if (budget.includes('$50+') || budget.includes('upscale') || budget.includes('fine')) {
+          baseParams.priceRange = { min: 3, max: 4 };
+        }
+      }
+
+      // Uniqueness/novelty preferences
+      const novelty = preferences['novelty']?.value || preferences['uniqueness']?.value;
+      if (novelty) {
+        if (novelty.includes('hidden') || novelty.includes('unique') || novelty.includes('discover')) {
+          baseParams.uniquenessLevel = 'hidden_gems';
+          baseParams.filters.avoidChains = true;
+        } else if (novelty.includes('local') || novelty.includes('favorite')) {
+          baseParams.uniquenessLevel = 'local_favorites';
+          baseParams.filters.avoidChains = true;
+        } else if (novelty.includes('popular') || novelty.includes('trending')) {
+          baseParams.uniquenessLevel = 'popular';
+          baseParams.sortBy = 'POPULARITY';
+        }
+      }
+
+      // Family preferences
+      const crowd = preferences['crowd']?.value || preferences['vibe']?.value;
+      if (crowd) {
+        baseParams.filters.familyFriendly = crowd.includes('family') || crowd.includes('kid');
+      }
+    }
+
+    // Personality-based adjustments
+    if (personalityType) {
+      const pt = personalityType.toLowerCase();
+      if (pt.includes('adventure') || pt.includes('explorer')) {
+        baseParams.uniquenessLevel = 'hidden_gems';
+        baseParams.filters.avoidChains = true;
+      } else if (pt.includes('nurturing') || pt.includes('caregiver')) {
+        baseParams.filters.familyFriendly = true;
+        baseParams.filters.quietAtmosphere = true;
+      } else if (pt.includes('romantic') || pt.includes('intimate') || pt.includes('selective')) {
+        baseParams.filters.romanticVibe = true;
+        baseParams.filters.quietAtmosphere = true;
+      }
+    }
+
+    // Use AI for advanced parameter interpretation if available
+    if (this.useOpenAI && preferences) {
+      try {
+        const aiParams = await this.aiInterpretParameters(category, preferences, personalityType);
+        return { ...baseParams, ...aiParams };
+      } catch (error) {
+        console.log('AI parameter interpretation fallback to basic processing');
+      }
+    }
+
+    return baseParams;
+  }
+
+  // AI interprets user preferences into specific search parameters
+  private async aiInterpretParameters(
+    category: string,
+    preferences: any,
+    personalityType?: string
+  ): Promise<Partial<ProcessedSearchParams>> {
+    const prompt = `Analyze these user preferences and determine optimal search parameters for finding ${category} venues:
+
+User Preferences: ${JSON.stringify(preferences)}
+Personality Type: ${personalityType || 'Not specified'}
+
+Interpret and return JSON with:
+{
+  "searchQuery": "optional specific search term to add (e.g., 'rooftop bar', 'farm to table')",
+  "filters": {
+    "avoidChains": true/false - should we exclude mainstream chain restaurants?,
+    "outdoorSeating": true/false - does user prefer outdoor/patio seating?,
+    "trendyArea": true/false - looking for hip/trendy neighborhoods?,
+    "quietAtmosphere": true/false - prefers quiet, intimate settings?,
+    "romanticVibe": true/false - looking for romantic date spots?,
+    "liveMusic": true/false - wants live entertainment?
+  },
+  "sortBy": "RELEVANCE" or "RATING" or "DISTANCE" or "POPULARITY",
+  "uniquenessLevel": "hidden_gems" (unique, undiscovered) or "local_favorites" or "popular" or "any"
+}`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        {
+          role: "system",
+          content: "You are a venue search parameter optimizer. Analyze user preferences and return optimal search filters. Be concise and return only valid JSON."
+        },
+        { role: "user", content: prompt }
+      ],
+      response_format: { type: "json_object" },
+      temperature: 0.3,
+    });
+
+    const content = response.choices[0].message.content || '{}';
+    return JSON.parse(content);
+  }
+
+  // Filter places based on processed parameters
+  private filterPlacesByParams(
+    places: FoursquarePlace[],
+    params: ProcessedSearchParams
+  ): FoursquarePlace[] {
+    let filtered = [...places];
+
+    // Filter out chains if requested
+    if (params.filters.avoidChains || params.uniquenessLevel === 'hidden_gems') {
+      filtered = filtered.filter(place => {
+        const nameLower = place.name.toLowerCase();
+        return !CHAIN_NAMES.some(chain => nameLower.includes(chain));
+      });
+    }
+
+    // Price range filter
+    if (params.priceRange && params.priceRange.min && params.priceRange.max) {
+      filtered = filtered.filter(place => {
+        if (!place.price) return true;
+        return place.price >= params.priceRange!.min && place.price <= params.priceRange!.max;
+      });
+    }
+
+    // If we filtered too aggressively, return at least some results
+    if (filtered.length < 2 && places.length > 0) {
+      return places.slice(0, 8);
+    }
+
+    return filtered;
   }
   
   // Generate location-based activity recommendations using Foursquare + AI
@@ -126,15 +345,22 @@ export class GrokAIService {
     const sessionKey = `${userId}_${category}`;
     
     try {
-      // Step 1: Search Foursquare for real places
-      const foursquareCategory = FOURSQUARE_CATEGORIES[category] || FOURSQUARE_CATEGORIES.recommended;
+      // Step 1: AI processes user preferences into search parameters
+      const searchParams = await this.processSearchParameters(category, radius, preferences, personalityType);
+      
+      console.log('Processed Search Parameters:', JSON.stringify(searchParams, null, 2));
+
+      // Step 2: Search Foursquare with processed parameters
       const places = await foursquareService.searchPlaces({
         latitude: location.latitude,
         longitude: location.longitude,
-        radius: radius,
-        categories: foursquareCategory,
-        limit: 8,
-        sort: 'RELEVANCE',
+        radius: searchParams.radius,
+        categories: searchParams.foursquareCategories,
+        query: searchParams.searchQuery,
+        limit: 12,
+        sort: searchParams.sortBy,
+        min_price: searchParams.priceRange?.min,
+        max_price: searchParams.priceRange?.max,
       });
 
       if (places.length === 0) {
@@ -142,15 +368,21 @@ export class GrokAIService {
         return this.generateAIOnlyRecommendations(userId, location, radius, category, preferences, personalityType);
       }
 
-      // Step 2: Format Foursquare places for AI enhancement
-      const formattedPlaces = places.map(place => foursquareService.formatPlaceForRecommendation(place));
+      // Step 3: Filter places based on AI-interpreted parameters
+      const filteredPlaces = this.filterPlacesByParams(places, searchParams);
+      
+      console.log(`Foursquare returned ${places.length} places, filtered to ${filteredPlaces.length}`);
 
-      // Step 3: Enhance with AI for personality matching and descriptions
+      // Step 4: Format filtered places for AI enhancement
+      const formattedPlaces = filteredPlaces.map(place => foursquareService.formatPlaceForRecommendation(place));
+
+      // Step 5: Enhance with AI for personality matching and descriptions
       const recommendations = await this.enhancePlacesWithAI(
         formattedPlaces,
         category,
         preferences,
-        personalityType
+        personalityType,
+        searchParams
       );
       
       // Update algorithm state
@@ -216,7 +448,8 @@ export class GrokAIService {
     }>,
     category: string,
     preferences: any,
-    personalityType?: string
+    personalityType?: string,
+    searchParams?: ProcessedSearchParams
   ): Promise<ActivityRecommendation[]> {
     if (!this.useOpenAI || places.length === 0) {
       return places.map(place => ({
@@ -247,17 +480,26 @@ export class GrokAIService {
     })));
 
     const preferenceContext = this.extractCategoryPreferences(category, preferences);
+    
+    // Build filter context for AI
+    const filterContext = searchParams ? `
+Search Filters Applied:
+- Uniqueness: ${searchParams.uniquenessLevel} (${searchParams.filters.avoidChains ? 'avoiding mainstream chains' : 'all venues'})
+- Atmosphere: ${searchParams.filters.romanticVibe ? 'romantic vibe preferred' : ''}${searchParams.filters.quietAtmosphere ? ', quiet setting' : ''}${searchParams.filters.trendyArea ? ', trendy area' : ''}
+- Features: ${searchParams.filters.outdoorSeating ? 'outdoor seating important' : ''}${searchParams.filters.liveMusic ? ', live music' : ''}
+- Sorting by: ${searchParams.sortBy}` : '';
 
     const prompt = `Given these real venues: ${placesJson}
 
 User preferences: ${preferenceContext}
 Personality type: ${personalityType || 'Not specified'}
+${filterContext}
 
 For each venue, provide:
-1. A compelling 1-2 sentence description highlighting why it's great for a date
-2. The atmosphere/vibe
+1. A compelling 1-2 sentence description highlighting why it's great for a date and matches the user's preferences
+2. The atmosphere/vibe (consider user's atmosphere preferences)
 3. Best time to visit
-4. Why it matches this personality type
+4. Why it matches this personality type and their stated preferences
 
 Return JSON: {"enhanced": [{"name": "exact venue name", "description": "...", "atmosphere": "...", "recommendedTime": "...", "personalityMatch": "..."}]}`;
 
