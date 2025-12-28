@@ -1,10 +1,20 @@
 import OpenAI from 'openai';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 import { foursquareService, FoursquarePlace } from './foursquare';
 
-// Initialize OpenAI client
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+// Initialize AI clients - prefer Gemini, fallback to OpenAI
+const genAI = process.env.GOOGLE_GEMINI_API_KEY 
+  ? new GoogleGenerativeAI(process.env.GOOGLE_GEMINI_API_KEY) 
+  : null;
+const geminiModel = genAI?.getGenerativeModel({ model: 'gemini-2.0-flash' });
+
+const openai = process.env.OPENAI_API_KEY 
+  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  : null;
+
+// Determine which AI provider to use
+const useGemini = !!geminiModel;
+const useOpenAI = !!openai;
 
 // Foursquare category mappings for activity types
 const FOURSQUARE_CATEGORIES: Record<string, string> = {
@@ -281,20 +291,38 @@ Interpret and return JSON with:
   "uniquenessLevel": "hidden_gems" (unique, undiscovered) or "local_favorites" or "popular" or "any"
 }`;
 
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
-      messages: [
-        {
-          role: "system",
-          content: "You are a venue search parameter optimizer. Analyze user preferences and return optimal search filters. Be concise and return only valid JSON."
-        },
-        { role: "user", content: prompt }
-      ],
-      response_format: { type: "json_object" },
-      temperature: 0.3,
-    });
-
-    const content = response.choices[0].message.content || '{}';
+    const systemPrompt = "You are a venue search parameter optimizer. Analyze user preferences and return optimal search filters. Be concise and return only valid JSON.";
+    
+    let content = '{}';
+    
+    // Try Gemini first
+    if (geminiModel) {
+      try {
+        const fullPrompt = `${systemPrompt}\n\n${prompt}`;
+        const result = await geminiModel.generateContent(fullPrompt);
+        const response = await result.response;
+        content = response.text() || '{}';
+      } catch (geminiError: any) {
+        console.log('Gemini parameter error, trying OpenAI');
+        content = '';
+      }
+    }
+    
+    // Fallback to OpenAI
+    if (!content && openai) {
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: prompt }
+        ],
+        response_format: { type: "json_object" },
+        temperature: 0.3,
+      });
+      content = response.choices[0].message.content || '{}';
+    }
+    
+    content = content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
     return JSON.parse(content);
   }
 
@@ -423,7 +451,7 @@ Interpret and return JSON with:
     
     console.log('Generating AI-only recommendations for:', { category, personalityType });
     
-    const response = await this.callOpenAIAPI(prompt);
+    const response = await this.callGeminiAPI(prompt);
     
     console.log('AI response length:', response.length);
     
@@ -517,20 +545,38 @@ For each venue, provide:
 Return JSON: {"enhanced": [{"name": "exact venue name", "description": "...", "atmosphere": "...", "recommendedTime": "...", "personalityMatch": "..."}]}`;
 
     try {
-      const response = await openai.chat.completions.create({
-        model: "gpt-4o",
-        messages: [
-          {
-            role: "system",
-            content: "You are a dating expert who provides personalized venue recommendations. Enhance real venue data with compelling descriptions."
-          },
-          { role: "user", content: prompt }
-        ],
-        response_format: { type: "json_object" },
-        temperature: 0.7,
-      });
-
-      const content = response.choices[0].message.content || '{"enhanced": []}';
+      const systemPrompt = "You are a dating expert who provides personalized venue recommendations. Enhance real venue data with compelling descriptions. Return only valid JSON.";
+      
+      let content = '{"enhanced": []}';
+      
+      // Try Gemini first
+      if (geminiModel) {
+        try {
+          const fullPrompt = `${systemPrompt}\n\n${prompt}`;
+          const result = await geminiModel.generateContent(fullPrompt);
+          const geminiResponse = await result.response;
+          content = geminiResponse.text() || '{"enhanced": []}';
+        } catch (geminiError: any) {
+          console.log('Gemini enhance error, trying OpenAI');
+          content = '';
+        }
+      }
+      
+      // Fallback to OpenAI
+      if (!content && openai) {
+        const response = await openai.chat.completions.create({
+          model: "gpt-4o",
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: prompt }
+          ],
+          response_format: { type: "json_object" },
+          temperature: 0.7,
+        });
+        content = response.choices[0].message.content || '{"enhanced": []}';
+      }
+      
+      content = content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
       const parsed = JSON.parse(content);
       const enhanced = parsed.enhanced || [];
 
@@ -613,7 +659,7 @@ Return JSON: {"enhanced": [{"name": "exact venue name", "description": "...", "a
           // Fallback to AI-only if no Foursquare results
           if (this.useOpenAI) {
             const prompt = this.buildDrinkPrompt(preference, location, radius, personalityType);
-            const response = await this.callOpenAIAPI(prompt);
+            const response = await this.callGeminiAPI(prompt);
             const recommendations = this.parseActivityResponse(response, 'drinks', location);
             results[preference] = recommendations.slice(0, 4);
           }
@@ -822,33 +868,61 @@ Return JSON: {"enhanced": [{"name": "exact venue name", "description": "...", "a
     Format: {"recommendations": [...4 venues...]}. All venues must be real places.`;
   }
   
-  // Call OpenAI API for activity recommendations
-  private async callOpenAIAPI(prompt: string): Promise<string> {
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
-      messages: [
-        {
-          role: "system",
-          content: "You are a location-based activity recommendation expert. You provide real, specific restaurant, venue, and activity recommendations based on actual places. Always respond with valid JSON arrays containing real establishments with accurate addresses and details."
-        },
-        {
-          role: "user",
-          content: prompt
-        }
-      ],
-      response_format: { type: "json_object" },
-      temperature: 0.7,
-    });
+  // Call AI API for activity recommendations (tries Gemini first, then OpenAI)
+  private async callGeminiAPI(prompt: string): Promise<string> {
+    const systemPrompt = "You are a location-based activity recommendation expert. You provide real, specific restaurant, venue, and activity recommendations based on actual places. Always respond with valid JSON containing real establishments with accurate addresses and details.";
     
-    const content = response.choices[0].message.content || '{"recommendations": []}';
+    let content = '{"recommendations": []}';
     
-    console.log('Raw OpenAI response:', content.substring(0, 500));
+    // Try Gemini first
+    if (geminiModel) {
+      try {
+        const fullPrompt = `${systemPrompt}\n\n${prompt}`;
+        const result = await geminiModel.generateContent(fullPrompt);
+        const response = await result.response;
+        content = response.text() || '{"recommendations": []}';
+        console.log('Using Gemini AI provider');
+      } catch (geminiError: any) {
+        console.log('Gemini error, falling back to OpenAI:', geminiError.message?.substring(0, 100));
+        content = '';
+      }
+    }
+    
+    // Fallback to OpenAI if Gemini fails or unavailable
+    if (!content && openai) {
+      try {
+        const response = await openai.chat.completions.create({
+          model: "gpt-4o",
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: prompt }
+          ],
+          response_format: { type: "json_object" },
+          temperature: 0.7,
+        });
+        content = response.choices[0].message.content || '{"recommendations": []}';
+        console.log('Using OpenAI provider');
+      } catch (openaiError: any) {
+        console.error('OpenAI error:', openaiError.message);
+        return '[]';
+      }
+    }
+    
+    if (!content) {
+      console.error('No AI provider available');
+      return '[]';
+    }
+    
+    // Clean up markdown code blocks if present
+    content = content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+    
+    console.log('Raw AI response:', content.substring(0, 500));
     
     // Parse and extract recommendations array
     try {
       const parsed = JSON.parse(content);
       
-      // Handle various JSON structures OpenAI might return
+      // Handle various JSON structures Gemini might return
       let recommendations: any[] = [];
       
       if (Array.isArray(parsed)) {
@@ -874,7 +948,7 @@ Return JSON: {"enhanced": [{"name": "exact venue name", "description": "...", "a
       console.log('Extracted recommendations count:', recommendations.length);
       return JSON.stringify(recommendations);
     } catch (error) {
-      console.error('Failed to parse OpenAI response:', error);
+      console.error('Failed to parse Gemini response:', error);
       return '[]';
     }
   }
