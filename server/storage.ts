@@ -480,6 +480,14 @@ export class DatabaseStorage implements IStorage {
     return newEvent;
   }
 
+  async getEvent(eventId: number): Promise<CalendarEvent | undefined> {
+    const [event] = await db
+      .select()
+      .from(calendarEvents)
+      .where(eq(calendarEvents.id, eventId));
+    return event || undefined;
+  }
+
   async deleteEvent(eventId: number): Promise<void> {
     await db
       .delete(calendarEvents)
@@ -553,6 +561,24 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return updatedStats;
     }
+  }
+
+  async decrementEventsCreated(userId: number): Promise<UserStats | undefined> {
+    let stats = await this.getUserStats(userId);
+    
+    if (!stats || stats.eventsCreated <= 0) {
+      return stats;
+    }
+    
+    const [updatedStats] = await db
+      .update(userStats)
+      .set({ 
+        eventsCreated: stats.eventsCreated - 1,
+        updatedAt: new Date()
+      })
+      .where(eq(userStats.userId, userId))
+      .returning();
+    return updatedStats;
   }
 
   async updateUserPushToken(userId: number, pushToken: string): Promise<void> {

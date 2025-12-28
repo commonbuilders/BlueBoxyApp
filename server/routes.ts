@@ -630,6 +630,20 @@ export async function registerRoutes(app: Express) {
         return res.status(400).json({ error: "Event ID is required" });
       }
       
+      // Get the event before deleting to check if we should decrement the counter
+      const event = await storage.getEvent(parseInt(eventId));
+      
+      if (event) {
+        // Check if event start time is in the future (manual deletion before scheduled time)
+        const now = new Date();
+        const eventStartTime = new Date(event.startTime);
+        
+        if (eventStartTime > now) {
+          // Decrement the dates planned counter since they're canceling before the event
+          await storage.decrementEventsCreated(event.userId);
+        }
+      }
+      
       await storage.deleteEvent(parseInt(eventId));
       res.json({ success: true, message: "Event deleted successfully" });
     } catch (error) {
