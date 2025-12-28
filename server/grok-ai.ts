@@ -159,7 +159,7 @@ export class GrokAIService {
         const prompt = this.buildDrinkPrompt(preference, location, radius, personalityType);
         const response = await this.callOpenAIAPI(prompt);
         const recommendations = this.parseActivityResponse(response, 'drinks', location);
-        results[preference] = recommendations.slice(0, 3); // Max 3 per preference
+        results[preference] = recommendations.slice(0, 4); // Max 4 per preference
       }
       
       // Update algorithm state
@@ -293,7 +293,7 @@ export class GrokAIService {
     preferences: any,
     personalityType?: string
   ): string {
-    const basePrompt = `Generate 3 real, specific ${category} recommendations for a couple's date within ${radius} miles of coordinates ${location.latitude}, ${location.longitude}.`;
+    const basePrompt = `Generate 4 real, specific ${category} recommendations for a couple's date within ${radius} miles of coordinates ${location.latitude}, ${location.longitude}.`;
     
     const categoryPrompts = {
       recommended: `Focus on highly-rated, personality-matched activities based on ${personalityType || 'their'} personality type. Mix different types of activities for variety.`,
@@ -351,7 +351,7 @@ export class GrokAIService {
       other: 'unique beverage spots, specialty drink establishments, innovative beverage experiences'
     };
     
-    return `Generate 3 real, specific ${drinkType} venue recommendations for a couple's date within ${radius} miles of coordinates ${location.latitude}, ${location.longitude}.
+    return `Generate 4 real, specific ${drinkType} venue recommendations for a couple's date within ${radius} miles of coordinates ${location.latitude}, ${location.longitude}.
     
     Focus on: ${drinkPrompts[drinkType as keyof typeof drinkPrompts]}
     
