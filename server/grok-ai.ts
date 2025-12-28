@@ -1,9 +1,26 @@
 import OpenAI from 'openai';
+import { foursquareService, FoursquarePlace } from './foursquare';
 
 // Initialize OpenAI client
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
+
+// Foursquare category mappings for activity types
+const FOURSQUARE_CATEGORIES: Record<string, string> = {
+  recommended: '13065,13003,10000',
+  near_me: '13065,13003,16000',
+  dining: '13065',
+  outdoor: '16000,16032',
+  cultural: '10000,10027',
+  active: '18000,18021',
+  drinks: '13003,13032',
+  coffee: '13032',
+  tea: '13032',
+  alcohol: '13003',
+  non_alcohol: '13032',
+  boba: '13032',
+};
 
 // Activity recommendation interface
 export interface ActivityRecommendation {
@@ -93,7 +110,7 @@ export class GrokAIService {
     }
   }
   
-  // Generate location-based activity recommendations
+  // Generate location-based activity recommendations using Foursquare + AI
   async generateActivityRecommendations(
     userId: number,
     location: Location,
@@ -109,31 +126,202 @@ export class GrokAIService {
     const sessionKey = `${userId}_${category}`;
     
     try {
-      // Check if AI service is available
-      if (!this.useOpenAI) {
-        return this.getFallbackRecommendations(category, location);
+      // Step 1: Search Foursquare for real places
+      const foursquareCategory = FOURSQUARE_CATEGORIES[category] || FOURSQUARE_CATEGORIES.recommended;
+      const places = await foursquareService.searchPlaces({
+        latitude: location.latitude,
+        longitude: location.longitude,
+        radius: radius,
+        categories: foursquareCategory,
+        limit: 8,
+        sort: 'RELEVANCE',
+      });
+
+      if (places.length === 0) {
+        console.log('No Foursquare results, using AI-only recommendations');
+        return this.generateAIOnlyRecommendations(userId, location, radius, category, preferences, personalityType);
       }
-      
-      const prompt = this.buildActivityPrompt(category, location, radius, preferences, personalityType);
-      const response = await this.callOpenAIAPI(prompt);
-      const recommendations = this.parseActivityResponse(response, category, location);
+
+      // Step 2: Format Foursquare places for AI enhancement
+      const formattedPlaces = places.map(place => foursquareService.formatPlaceForRecommendation(place));
+
+      // Step 3: Enhance with AI for personality matching and descriptions
+      const recommendations = await this.enhancePlacesWithAI(
+        formattedPlaces,
+        category,
+        preferences,
+        personalityType
+      );
       
       // Update algorithm state
       this.algorithm.incrementGeneration(sessionKey);
       
       return {
-        recommendations: this.sortByLocalAndRadius(recommendations, location, radius),
+        recommendations: recommendations.slice(0, 4),
         canGenerateMore: this.algorithm.canGenerateMore(sessionKey),
         generationsRemaining: this.algorithm.getGenerationsRemaining(sessionKey)
       };
       
     } catch (error) {
-      console.error('Grok AI error:', error);
+      console.error('Activity recommendations error:', error);
       return this.getFallbackRecommendations(category, location);
     }
   }
+
+  // Fallback to AI-only when Foursquare returns no results
+  private async generateAIOnlyRecommendations(
+    userId: number,
+    location: Location,
+    radius: number,
+    category: string,
+    preferences: any,
+    personalityType?: string
+  ): Promise<{
+    recommendations: ActivityRecommendation[];
+    canGenerateMore: boolean;
+    generationsRemaining: number;
+  }> {
+    const sessionKey = `${userId}_${category}`;
+    
+    if (!this.useOpenAI) {
+      return this.getFallbackRecommendations(category, location);
+    }
+
+    const prompt = this.buildActivityPrompt(category, location, radius, preferences, personalityType);
+    const response = await this.callOpenAIAPI(prompt);
+    const recommendations = this.parseActivityResponse(response, category, location);
+    
+    this.algorithm.incrementGeneration(sessionKey);
+    
+    return {
+      recommendations: this.sortByLocalAndRadius(recommendations, location, radius),
+      canGenerateMore: this.algorithm.canGenerateMore(sessionKey),
+      generationsRemaining: this.algorithm.getGenerationsRemaining(sessionKey)
+    };
+  }
+
+  // Enhance Foursquare places with AI-generated descriptions and personality matching
+  private async enhancePlacesWithAI(
+    places: Array<{
+      id: string;
+      name: string;
+      address: string;
+      distance: number;
+      rating: number;
+      price: string;
+      categories: string[];
+      phone?: string;
+      website?: string;
+      isOpen?: boolean;
+    }>,
+    category: string,
+    preferences: any,
+    personalityType?: string
+  ): Promise<ActivityRecommendation[]> {
+    if (!this.useOpenAI || places.length === 0) {
+      return places.map(place => ({
+        id: place.id,
+        name: place.name,
+        description: `A great ${category} spot with excellent reviews.`,
+        category,
+        rating: place.rating,
+        distance: place.distance,
+        price: place.price,
+        address: place.address,
+        phone: place.phone,
+        website: place.website,
+        specialties: place.categories,
+        atmosphere: 'Welcoming and enjoyable',
+        estimatedCost: place.price,
+        recommendedTime: 'Evening',
+        personalityMatch: 'Perfect for a memorable experience'
+      }));
+    }
+
+    const placesJson = JSON.stringify(places.map(p => ({
+      name: p.name,
+      categories: p.categories,
+      rating: p.rating,
+      price: p.price,
+      distance: p.distance
+    })));
+
+    const preferenceContext = this.extractCategoryPreferences(category, preferences);
+
+    const prompt = `Given these real venues: ${placesJson}
+
+User preferences: ${preferenceContext}
+Personality type: ${personalityType || 'Not specified'}
+
+For each venue, provide:
+1. A compelling 1-2 sentence description highlighting why it's great for a date
+2. The atmosphere/vibe
+3. Best time to visit
+4. Why it matches this personality type
+
+Return JSON: {"enhanced": [{"name": "exact venue name", "description": "...", "atmosphere": "...", "recommendedTime": "...", "personalityMatch": "..."}]}`;
+
+    try {
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "system",
+            content: "You are a dating expert who provides personalized venue recommendations. Enhance real venue data with compelling descriptions."
+          },
+          { role: "user", content: prompt }
+        ],
+        response_format: { type: "json_object" },
+        temperature: 0.7,
+      });
+
+      const content = response.choices[0].message.content || '{"enhanced": []}';
+      const parsed = JSON.parse(content);
+      const enhanced = parsed.enhanced || [];
+
+      return places.map((place, index) => {
+        const aiData = enhanced.find((e: any) => e.name === place.name) || enhanced[index] || {};
+        return {
+          id: place.id,
+          name: place.name,
+          description: aiData.description || `A wonderful ${category} destination.`,
+          category,
+          rating: place.rating,
+          distance: place.distance,
+          price: place.price,
+          address: place.address,
+          phone: place.phone,
+          website: place.website,
+          specialties: place.categories,
+          atmosphere: aiData.atmosphere || 'Inviting atmosphere',
+          estimatedCost: place.price,
+          recommendedTime: aiData.recommendedTime || 'Evening',
+          personalityMatch: aiData.personalityMatch || 'Great for any personality type'
+        };
+      });
+    } catch (error) {
+      console.error('AI enhancement error:', error);
+      return places.map(place => ({
+        id: place.id,
+        name: place.name,
+        description: `A highly-rated ${category} spot.`,
+        category,
+        rating: place.rating,
+        distance: place.distance,
+        price: place.price,
+        address: place.address,
+        phone: place.phone,
+        website: place.website,
+        specialties: place.categories,
+        atmosphere: 'Great ambiance',
+        estimatedCost: place.price,
+        recommendedTime: 'Evening',
+        personalityMatch: 'Perfect for a date'
+      }));
+    }
+  }
   
-  // Generate drink-specific recommendations
+  // Generate drink-specific recommendations using Foursquare + AI
   async generateDrinkRecommendations(
     userId: number,
     location: Location,
@@ -149,17 +337,32 @@ export class GrokAIService {
     const results: { [key: string]: ActivityRecommendation[] } = {};
     
     try {
-      // Check if AI service is available
-      if (!this.useOpenAI) {
-        return this.getFallbackDrinkRecommendations(drinkPreferences, location);
-      }
-      
-      // Generate recommendations for each drink preference
+      // Generate recommendations for each drink preference using Foursquare
       for (const preference of drinkPreferences) {
-        const prompt = this.buildDrinkPrompt(preference, location, radius, personalityType);
-        const response = await this.callOpenAIAPI(prompt);
-        const recommendations = this.parseActivityResponse(response, 'drinks', location);
-        results[preference] = recommendations.slice(0, 4); // Max 4 per preference
+        const foursquareCategory = FOURSQUARE_CATEGORIES[preference] || '13032';
+        
+        const places = await foursquareService.searchPlaces({
+          latitude: location.latitude,
+          longitude: location.longitude,
+          radius: radius,
+          categories: foursquareCategory,
+          limit: 6,
+          sort: 'RELEVANCE',
+        });
+
+        if (places.length > 0) {
+          const formattedPlaces = places.map(place => foursquareService.formatPlaceForRecommendation(place));
+          const enhanced = await this.enhancePlacesWithAI(formattedPlaces, preference, {}, personalityType);
+          results[preference] = enhanced.slice(0, 4);
+        } else {
+          // Fallback to AI-only if no Foursquare results
+          if (this.useOpenAI) {
+            const prompt = this.buildDrinkPrompt(preference, location, radius, personalityType);
+            const response = await this.callOpenAIAPI(prompt);
+            const recommendations = this.parseActivityResponse(response, 'drinks', location);
+            results[preference] = recommendations.slice(0, 4);
+          }
+        }
       }
       
       // Update algorithm state
@@ -172,7 +375,7 @@ export class GrokAIService {
       };
       
     } catch (error) {
-      console.error('Grok AI drink recommendations error:', error);
+      console.error('Drink recommendations error:', error);
       return this.getFallbackDrinkRecommendations(drinkPreferences, location);
     }
   }
