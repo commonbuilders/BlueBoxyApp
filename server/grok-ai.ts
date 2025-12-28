@@ -420,13 +420,26 @@ Interpret and return JSON with:
     }
 
     const prompt = this.buildActivityPrompt(category, location, radius, preferences, personalityType);
+    
+    console.log('Generating AI-only recommendations for:', { category, personalityType });
+    
     const response = await this.callOpenAIAPI(prompt);
+    
+    console.log('AI response length:', response.length);
+    
     const recommendations = this.parseActivityResponse(response, category, location);
+    
+    console.log('Parsed recommendations count:', recommendations.length);
     
     this.algorithm.incrementGeneration(sessionKey);
     
+    // Ensure we return at least 4 recommendations, sorted and sliced
+    const sorted = this.sortByLocalAndRadius(recommendations, location, radius);
+    
+    console.log('Returning recommendations count:', Math.min(sorted.length, 4));
+    
     return {
-      recommendations: this.sortByLocalAndRadius(recommendations, location, radius),
+      recommendations: sorted.slice(0, 4),
       canGenerateMore: this.algorithm.canGenerateMore(sessionKey),
       generationsRemaining: this.algorithm.getGenerationsRemaining(sessionKey)
     };
@@ -758,26 +771,30 @@ Return JSON: {"enhanced": [{"name": "exact venue name", "description": "...", "a
     
     IMPORTANT: Use the user preferences above to personalize recommendations. Match their budget, activity levels, and specific interests.
     
-    Return a JSON array with exactly this structure for each recommendation:
+    Return a JSON object with a "recommendations" array containing EXACTLY 4 recommendations. Each recommendation must have this structure:
     {
-      "id": "unique_id",
-      "name": "Establishment Name",
-      "description": "Brief engaging description explaining why this matches their preferences",
-      "category": "${category}",
-      "rating": 4.5,
-      "distance": 2.3,
-      "price": "$20-40 per person",
-      "address": "Full street address",
-      "phone": "phone number",
-      "website": "website if available",
-      "specialties": ["specialty1", "specialty2"],
-      "atmosphere": "atmosphere description matching their preferences",
-      "estimatedCost": "cost estimate within their budget",
-      "recommendedTime": "best time to visit based on their preferred time",
-      "personalityMatch": "why this matches ${personalityType || 'their'} personality and stated preferences"
+      "recommendations": [
+        {
+          "id": "1",
+          "name": "Establishment Name",
+          "description": "Brief engaging description explaining why this matches their preferences",
+          "category": "${category}",
+          "rating": 4.5,
+          "distance": 2.3,
+          "price": "$20-40 per person",
+          "address": "Full street address",
+          "phone": "phone number",
+          "website": "website if available",
+          "specialties": ["specialty1", "specialty2"],
+          "atmosphere": "atmosphere description matching their preferences",
+          "estimatedCost": "cost estimate within their budget",
+          "recommendedTime": "best time to visit based on their preferred time",
+          "personalityMatch": "why this matches ${personalityType || 'their'} personality and stated preferences"
+        }
+      ]
     }
     
-    Ensure all locations are real and within the specified radius. Return only the JSON array.`;
+    You MUST return exactly 4 different real establishments within the specified radius. All must be real places with accurate addresses.`;
   }
   
   // Build drink-specific prompts
@@ -800,7 +817,9 @@ Return JSON: {"enhanced": [{"name": "exact venue name", "description": "...", "a
     
     Focus on: ${drinkPrompts[drinkType as keyof typeof drinkPrompts]}
     
-    Return a JSON array with the same structure as activity recommendations, emphasizing drink specialties and atmosphere.`;
+    Return a JSON object with a "recommendations" array containing EXACTLY 4 venues. Each must include: id, name, description, category, rating, distance, price, address, phone, website, specialties, atmosphere, estimatedCost, recommendedTime, personalityMatch.
+    
+    Format: {"recommendations": [...4 venues...]}. All venues must be real places.`;
   }
   
   // Call OpenAI API for activity recommendations
@@ -823,19 +842,40 @@ Return JSON: {"enhanced": [{"name": "exact venue name", "description": "...", "a
     
     const content = response.choices[0].message.content || '{"recommendations": []}';
     
+    console.log('Raw OpenAI response:', content.substring(0, 500));
+    
     // Parse and extract recommendations array
     try {
       const parsed = JSON.parse(content);
-      // Handle both direct array and wrapped object formats
+      
+      // Handle various JSON structures OpenAI might return
+      let recommendations: any[] = [];
+      
       if (Array.isArray(parsed)) {
-        return JSON.stringify(parsed);
-      } else if (parsed.recommendations) {
-        return JSON.stringify(parsed.recommendations);
+        recommendations = parsed;
+      } else if (parsed.recommendations && Array.isArray(parsed.recommendations)) {
+        recommendations = parsed.recommendations;
+      } else if (parsed.venues && Array.isArray(parsed.venues)) {
+        recommendations = parsed.venues;
+      } else if (parsed.places && Array.isArray(parsed.places)) {
+        recommendations = parsed.places;
+      } else if (parsed.results && Array.isArray(parsed.results)) {
+        recommendations = parsed.results;
       } else {
-        return content;
+        // Try to find any array property
+        for (const key of Object.keys(parsed)) {
+          if (Array.isArray(parsed[key])) {
+            recommendations = parsed[key];
+            break;
+          }
+        }
       }
-    } catch {
-      return content;
+      
+      console.log('Extracted recommendations count:', recommendations.length);
+      return JSON.stringify(recommendations);
+    } catch (error) {
+      console.error('Failed to parse OpenAI response:', error);
+      return '[]';
     }
   }
   

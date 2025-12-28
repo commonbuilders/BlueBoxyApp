@@ -113,6 +113,7 @@ class FoursquareService {
         radius: Math.round(radiusMeters).toString(),
         limit: (params.limit || 10).toString(),
         sort: params.sort || 'RELEVANCE',
+        fields: 'fsq_id,name,location,categories,distance,geocodes,rating,price,hours,tel,website,description,tastes,features,photos',
       };
 
       if (params.categories) {
@@ -135,17 +136,34 @@ class FoursquareService {
         queryParams.max_price = params.max_price.toString();
       }
 
+      console.log('Foursquare API request:', {
+        url: `${FOURSQUARE_BASE_URL}/places/search`,
+        params: queryParams,
+        hasApiKey: !!this.apiKey
+      });
+
       const response = await axios.get(`${FOURSQUARE_BASE_URL}/places/search`, {
         headers: {
           'Authorization': this.apiKey,
           'Accept': 'application/json',
+          'X-Places-Api-Version': '1970-01-01',
         },
         params: queryParams,
       });
 
+      console.log('Foursquare API response:', {
+        status: response.status,
+        resultCount: response.data.results?.length || 0
+      });
+
       return response.data.results || [];
     } catch (error: any) {
-      console.error('Foursquare search error:', error.response?.data || error.message);
+      console.error('Foursquare search error:', {
+        status: error.response?.status,
+        statusText: error.response?.statusText,
+        data: error.response?.data,
+        message: error.message
+      });
       return [];
     }
   }
@@ -160,6 +178,7 @@ class FoursquareService {
         headers: {
           'Authorization': this.apiKey,
           'Accept': 'application/json',
+          'X-Places-Api-Version': '1970-01-01',
         },
         params: {
           fields: 'fsq_id,name,location,categories,rating,price,hours,photos,tel,website,description,tastes,features,geocodes',
@@ -183,6 +202,7 @@ class FoursquareService {
         headers: {
           'Authorization': this.apiKey,
           'Accept': 'application/json',
+          'X-Places-Api-Version': '1970-01-01',
         },
         params: { limit },
       });
