@@ -178,9 +178,11 @@ export default function Calendar() {
               const isCurrentMonth = day.getMonth() === currentMonth.getMonth();
               const isToday = day.toDateString() === new Date().toDateString();
               
-              // Find all events for this day
+              // Find all non-expired events for this day (exclude events ended 30+ mins ago)
+              const cutoffTime = new Date(Date.now() - 30 * 60 * 1000);
               const dayEvents = events.filter((event) => 
-                new Date(event.startTime).toDateString() === day.toDateString()
+                new Date(event.startTime).toDateString() === day.toDateString() &&
+                new Date(event.endTime) >= cutoffTime
               );
               const hasEvent = dayEvents.length > 0;
               
@@ -233,9 +235,13 @@ export default function Calendar() {
               <p className="text-muted-foreground text-sm">Start planning your next date by scheduling an activity</p>
             </div>
           ) : (
-            // Sort events by start time and filter future events
+            // Sort events by start time and filter out events that ended 30+ mins ago
             [...events]
-              .filter(event => new Date(event.startTime) >= new Date())
+              .filter(event => {
+                const endTime = new Date(event.endTime);
+                const cutoffTime = new Date(Date.now() - 30 * 60 * 1000);
+                return endTime >= cutoffTime;
+              })
               .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
               .map((event) => (
               <div key={event.id} className="glass-card rounded-2xl p-4 relative" data-testid={`event-card-${event.id}`}>

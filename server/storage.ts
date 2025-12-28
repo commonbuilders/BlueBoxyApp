@@ -25,7 +25,7 @@ import {
   type InsertUserPreferences
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc, asc } from "drizzle-orm";
+import { eq, and, desc, asc, lt } from "drizzle-orm";
 
 export interface IStorage {
   // User management
@@ -484,6 +484,32 @@ export class DatabaseStorage implements IStorage {
     await db
       .delete(calendarEvents)
       .where(eq(calendarEvents.id, eventId));
+  }
+
+  async cleanupExpiredEvents(): Promise<number> {
+    try {
+      // Delete events where endTime is more than 30 minutes in the past
+      const cutoffTime = new Date(Date.now() - 30 * 60 * 1000);
+      
+      // Get expired events first to count them
+      const expiredEvents = await db
+        .select()
+        .from(calendarEvents)
+        .where(lt(calendarEvents.endTime, cutoffTime));
+      
+      if (expiredEvents.length > 0) {
+        // Delete expired events
+        await db
+          .delete(calendarEvents)
+          .where(lt(calendarEvents.endTime, cutoffTime));
+        console.log(`Cleaned up ${expiredEvents.length} expired events`);
+      }
+      
+      return expiredEvents.length;
+    } catch (error) {
+      console.error("Error cleaning up expired events:", error);
+      return 0;
+    }
   }
 
   async getUserStats(userId: number): Promise<UserStats | undefined> {

@@ -2,6 +2,8 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { runNotificationScheduler } from "./chronos-service";
+import cron from "node-cron";
+import { storage } from "./storage";
 
 const app = express();
 app.use(express.json());
@@ -71,5 +73,20 @@ app.use((req, res, next) => {
     // Start the Chronos notification scheduler
     runNotificationScheduler();
     log('Chronos Notification Service initialized');
+    
+    // Start the expired events cleanup scheduler (runs every minute)
+    cron.schedule('* * * * *', async () => {
+      try {
+        if ('cleanupExpiredEvents' in storage) {
+          const count = await (storage as any).cleanupExpiredEvents();
+          if (count > 0) {
+            log(`Expired events cleanup: removed ${count} events`);
+          }
+        }
+      } catch (error) {
+        console.error('Expired events cleanup error:', error);
+      }
+    });
+    log('Expired Events Cleanup Service initialized (runs every minute)');
   });
 })();
