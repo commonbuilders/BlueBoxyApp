@@ -44,4 +44,5 @@ Preferred communication style: Simple, everyday language.
 - **Language**: `typescript`, `tsx`
 - **Form Management**: `react-hook-form`
 - **Schema Validation**: `zod`
-- **AI Service**: OpenAI API
+- **AI Service**: OpenAI API (GPT-4o)
+- **Location Data**: AI-generated recommendations using real venue data (Foursquare integration pending API key setup)
