@@ -621,6 +621,23 @@ export async function registerRoutes(app: Express) {
     }
   });
 
+  // Delete event route
+  app.delete("/api/events/:eventId", async (req, res) => {
+    try {
+      const { eventId } = req.params;
+      
+      if (!eventId) {
+        return res.status(400).json({ error: "Event ID is required" });
+      }
+      
+      await storage.deleteEvent(parseInt(eventId));
+      res.json({ success: true, message: "Event deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting event:", error);
+      res.status(500).json({ error: "Failed to delete event" });
+    }
+  });
+
   // User statistics routes
   app.get("/api/user/stats/:userId", async (req, res) => {
     try {

@@ -47,6 +47,7 @@ export interface IStorage {
   // Calendar Events
   getUserEvents(userId: number): Promise<CalendarEvent[]>;
   createEvent(event: InsertCalendarEvent): Promise<CalendarEvent>;
+  deleteEvent(eventId: number): Promise<void>;
   
   // User Statistics
   getUserStats(userId: number): Promise<UserStats | undefined>;
@@ -477,6 +478,12 @@ export class DatabaseStorage implements IStorage {
       .values(event)
       .returning();
     return newEvent;
+  }
+
+  async deleteEvent(eventId: number): Promise<void> {
+    await db
+      .delete(calendarEvents)
+      .where(eq(calendarEvents.id, eventId));
   }
 
   async getUserStats(userId: number): Promise<UserStats | undefined> {

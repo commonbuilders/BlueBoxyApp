@@ -1,21 +1,62 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Plus, Clock, ChevronLeft, ChevronRight, Calendar as CalendarIcon, MapPin, Star } from "lucide-react";
+import { Plus, Clock, ChevronLeft, ChevronRight, Calendar as CalendarIcon, MapPin, Star, X, Loader2 } from "lucide-react";
 import { CalendarProviders } from "@/components/calendar-providers";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import type { CalendarEvent } from "@shared/schema";
+
+// Generate unique colors based on event ID
+const eventColors = [
+  'bg-rose-500', 'bg-orange-500', 'bg-amber-500', 'bg-lime-500', 
+  'bg-emerald-500', 'bg-teal-500', 'bg-cyan-500', 'bg-sky-500',
+  'bg-blue-500', 'bg-indigo-500', 'bg-violet-500', 'bg-purple-500',
+  'bg-fuchsia-500', 'bg-pink-500'
+];
+
+const getEventColor = (eventId: number) => {
+  return eventColors[eventId % eventColors.length];
+};
 
 export default function Calendar() {
   const [, setLocation] = useLocation();
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [showProviders, setShowProviders] = useState(false);
+  const [deletingEventId, setDeletingEventId] = useState<number | null>(null);
   const userId = localStorage.getItem("userId");
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const { data: events = [], isLoading } = useQuery<CalendarEvent[]>({
     queryKey: [`/api/events/user/${userId}`],
     enabled: !!userId,
+  });
+
+  // Delete event mutation
+  const deleteEventMutation = useMutation({
+    mutationFn: async (eventId: number) => {
+      setDeletingEventId(eventId);
+      return await apiRequest("DELETE", `/api/events/${eventId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/events/user/${userId}`] });
+      toast({
+        title: "Event Deleted",
+        description: "The event has been removed from your calendar.",
+      });
+      setDeletingEventId(null);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Failed to delete event",
+        description: error?.message || "Please try again.",
+        variant: "destructive",
+      });
+      setDeletingEventId(null);
+    },
   });
 
   const formatDate = (dateInput: string | Date) => {
@@ -143,15 +184,10 @@ export default function Calendar() {
               );
               const hasEvent = dayEvents.length > 0;
               
-              // Get event type colors for the day
+              // Get unique color for the first event on this day
               const getEventIndicatorColor = () => {
                 if (dayEvents.length === 0) return '';
-                const types = dayEvents.map(e => e.eventType);
-                if (types.includes('activity')) return 'bg-green-500';
-                if (types.includes('date')) return 'bg-pink-500';
-                if (types.includes('special')) return 'bg-purple-500';
-                if (types.includes('reminder')) return 'bg-blue-500';
-                return 'bg-gray-500';
+                return getEventColor(dayEvents[0].id);
               };
               
               return (
@@ -202,10 +238,24 @@ export default function Calendar() {
               .filter(event => new Date(event.startTime) >= new Date())
               .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
               .map((event) => (
-              <div key={event.id} className="glass-card rounded-2xl p-4" data-testid={`event-card-${event.id}`}>
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center">
-                    <div className={`w-3 h-3 ${getEventTypeColor(event.eventType)} rounded-full mr-3 shadow-lg`}></div>
+              <div key={event.id} className="glass-card rounded-2xl p-4 relative" data-testid={`event-card-${event.id}`}>
+                {/* Delete button */}
+                <button
+                  onClick={() => deleteEventMutation.mutate(event.id)}
+                  disabled={deletingEventId === event.id}
+                  className="absolute top-3 right-3 p-1.5 rounded-full hover:bg-red-500/20 text-muted-foreground hover:text-red-400 transition-colors"
+                  data-testid={`delete-event-${event.id}`}
+                >
+                  {deletingEventId === event.id ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <X className="w-4 h-4" />
+                  )}
+                </button>
+                
+                <div className="flex items-center mb-2 pr-8">
+                  <div className="flex items-center flex-1">
+                    <div className={`w-3 h-3 ${getEventColor(event.id)} rounded-full mr-3 shadow-lg`}></div>
                     <span className="font-semibold">{event.title}</span>
                   </div>
                   <span className="text-muted-foreground text-sm font-medium">{getRelativeDate(event.startTime)}</span>
