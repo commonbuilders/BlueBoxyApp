@@ -415,7 +415,7 @@ export class GrokAIService {
     location: Location,
     radius: number
   ): ActivityRecommendation[] {
-    // Ensure first recommendation is local (within 2-3 miles)
+    // Separate local (within 3 miles) and further recommendations
     const local = recommendations.filter(r => r.distance <= 3);
     const withinRadius = recommendations.filter(r => r.distance > 3 && r.distance <= radius);
     
@@ -423,7 +423,8 @@ export class GrokAIService {
     local.sort((a, b) => b.rating - a.rating);
     withinRadius.sort((a, b) => b.rating - a.rating || a.distance - b.distance);
     
-    return [...local.slice(0, 1), ...withinRadius.slice(0, 2)];
+    // Return all 4 recommendations: prioritize local first, then by radius
+    return [...local, ...withinRadius].slice(0, 4);
   }
   
   // Fallback recommendations when AI is unavailable
