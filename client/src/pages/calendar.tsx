@@ -178,28 +178,6 @@ export default function Calendar() {
           </div>
       </div>
       
-      {/* Event Type Legend */}
-      <div className="mb-4">
-        <div className="flex flex-wrap gap-4 text-xs">
-          <div className="flex items-center gap-1.5">
-            <div className="w-2.5 h-2.5 bg-green-500 rounded-full"></div>
-            <span className="text-muted-foreground">Activity</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <div className="w-2.5 h-2.5 bg-pink-500 rounded-full"></div>
-            <span className="text-muted-foreground">Date</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <div className="w-2.5 h-2.5 bg-purple-500 rounded-full"></div>
-            <span className="text-muted-foreground">Special</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <div className="w-2.5 h-2.5 bg-blue-500 rounded-full"></div>
-            <span className="text-muted-foreground">Reminder</span>
-          </div>
-        </div>
-      </div>
-      
       {/* Upcoming Events */}
       <div className="mb-6">
         <h3 className="text-lg font-semibold mb-4">Upcoming Events</h3>
