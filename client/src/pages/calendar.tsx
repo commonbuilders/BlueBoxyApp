@@ -3,10 +3,9 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Plus, Clock, ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react";
+import { Plus, Clock, ChevronLeft, ChevronRight, Calendar as CalendarIcon, MapPin, Star } from "lucide-react";
 import { CalendarProviders } from "@/components/calendar-providers";
-
-
+import type { CalendarEvent } from "@shared/schema";
 
 export default function Calendar() {
   const [, setLocation] = useLocation();
@@ -14,13 +13,13 @@ export default function Calendar() {
   const [showProviders, setShowProviders] = useState(false);
   const userId = localStorage.getItem("userId");
 
-  const { data: events = [], isLoading } = useQuery({
+  const { data: events = [], isLoading } = useQuery<CalendarEvent[]>({
     queryKey: [`/api/events/user/${userId}`],
     enabled: !!userId,
   });
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
+  const formatDate = (dateInput: string | Date) => {
+    const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
     return date.toLocaleDateString('en-US', { 
       month: 'short', 
       day: 'numeric', 
@@ -28,8 +27,8 @@ export default function Calendar() {
     });
   };
 
-  const formatTime = (dateString: string) => {
-    const date = new Date(dateString);
+  const formatTime = (dateInput: string | Date) => {
+    const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
     return date.toLocaleTimeString('en-US', { 
       hour: 'numeric', 
       minute: '2-digit',
@@ -37,8 +36,8 @@ export default function Calendar() {
     });
   };
 
-  const getRelativeDate = (dateString: string) => {
-    const date = new Date(dateString);
+  const getRelativeDate = (dateInput: string | Date) => {
+    const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
     const today = new Date();
     const diffTime = date.getTime() - today.getTime();
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
@@ -46,7 +45,7 @@ export default function Calendar() {
     if (diffDays === 1) return "Tomorrow";
     if (diffDays === 0) return "Today";
     if (diffDays > 1 && diffDays < 7) return `In ${diffDays} days`;
-    return formatDate(dateString);
+    return formatDate(dateInput);
   };
 
   const getEventTypeColor = (eventType: string) => {
@@ -137,24 +136,68 @@ export default function Calendar() {
             {calendarDays.map((day, index) => {
               const isCurrentMonth = day.getMonth() === currentMonth.getMonth();
               const isToday = day.toDateString() === new Date().toDateString();
-              const hasEvent = events.some((event: any) => 
-                new Date(event.date).toDateString() === day.toDateString()
+              
+              // Find all events for this day
+              const dayEvents = events.filter((event) => 
+                new Date(event.startTime).toDateString() === day.toDateString()
               );
+              const hasEvent = dayEvents.length > 0;
+              
+              // Get event type colors for the day
+              const getEventIndicatorColor = () => {
+                if (dayEvents.length === 0) return '';
+                const types = dayEvents.map(e => e.eventType);
+                if (types.includes('activity')) return 'bg-green-500';
+                if (types.includes('date')) return 'bg-pink-500';
+                if (types.includes('special')) return 'bg-purple-500';
+                if (types.includes('reminder')) return 'bg-blue-500';
+                return 'bg-gray-500';
+              };
               
               return (
                 <div
                   key={index}
-                  className={`py-2 ${
+                  className={`py-2 relative ${
                     isCurrentMonth ? 'text-foreground' : 'text-muted-foreground'
-                  } ${isToday ? 'bg-primary text-white rounded-full' : ''} ${
-                    hasEvent && !isToday ? 'bg-success text-white rounded-full' : ''
-                  }`}
+                  } ${isToday ? 'bg-primary text-white rounded-full' : ''}`}
                 >
                   {day.getDate()}
+                  {/* Color indicator dot for events */}
+                  {hasEvent && !isToday && (
+                    <div className={`absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 ${getEventIndicatorColor()} rounded-full`}></div>
+                  )}
+                  {/* Multiple event indicator */}
+                  {dayEvents.length > 1 && !isToday && (
+                    <div className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-amber-500 rounded-full text-[8px] flex items-center justify-center text-white font-bold">
+                      {dayEvents.length}
+                    </div>
+                  )}
                 </div>
               );
             })}
           </div>
+      </div>
+      
+      {/* Event Type Legend */}
+      <div className="mb-4">
+        <div className="flex flex-wrap gap-4 text-xs">
+          <div className="flex items-center gap-1.5">
+            <div className="w-2.5 h-2.5 bg-green-500 rounded-full"></div>
+            <span className="text-muted-foreground">Activity</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <div className="w-2.5 h-2.5 bg-pink-500 rounded-full"></div>
+            <span className="text-muted-foreground">Date</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <div className="w-2.5 h-2.5 bg-purple-500 rounded-full"></div>
+            <span className="text-muted-foreground">Special</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <div className="w-2.5 h-2.5 bg-blue-500 rounded-full"></div>
+            <span className="text-muted-foreground">Reminder</span>
+          </div>
+        </div>
       </div>
       
       {/* Upcoming Events */}
@@ -173,11 +216,15 @@ export default function Calendar() {
             <div className="glass-card rounded-2xl p-6 text-center">
               <CalendarIcon className="w-12 h-12 mx-auto mb-3 text-muted-foreground opacity-60" />
               <p className="text-muted-foreground text-lg font-medium mb-2">No Upcoming Events</p>
-              <p className="text-muted-foreground text-sm">Start planning your next date by adding an event below</p>
+              <p className="text-muted-foreground text-sm">Start planning your next date by scheduling an activity</p>
             </div>
           ) : (
-            events.map((event: any) => (
-              <div key={event.id} className="glass-card rounded-2xl p-4">
+            // Sort events by start time and filter future events
+            [...events]
+              .filter(event => new Date(event.startTime) >= new Date())
+              .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
+              .map((event) => (
+              <div key={event.id} className="glass-card rounded-2xl p-4" data-testid={`event-card-${event.id}`}>
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center">
                     <div className={`w-3 h-3 ${getEventTypeColor(event.eventType)} rounded-full mr-3 shadow-lg`}></div>
@@ -186,13 +233,25 @@ export default function Calendar() {
                   <span className="text-muted-foreground text-sm font-medium">{getRelativeDate(event.startTime)}</span>
                 </div>
                 <p className="text-muted-foreground text-sm mb-2">
+                  <Clock className="w-3.5 h-3.5 inline mr-1" />
                   {formatDate(event.startTime)} at {formatTime(event.startTime)}
                 </p>
                 {event.location && (
-                  <p className="text-muted-foreground text-sm mb-2">📍 {event.location}</p>
+                  <p className="text-muted-foreground text-sm mb-2">
+                    <MapPin className="w-3.5 h-3.5 inline mr-1" />
+                    {event.location}
+                  </p>
+                )}
+                {event.eventType === 'activity' && (
+                  <div className="mt-2 pt-2 border-t border-white/10">
+                    <span className="inline-flex items-center text-xs px-2 py-0.5 rounded-full bg-green-500/20 text-green-400">
+                      <Star className="w-3 h-3 mr-1" />
+                      Scheduled Activity
+                    </span>
+                  </div>
                 )}
                 {event.description && (
-                  <p className="text-muted-foreground text-sm leading-relaxed">{event.description}</p>
+                  <p className="text-muted-foreground text-xs mt-2 leading-relaxed line-clamp-2">{event.description}</p>
                 )}
               </div>
             ))
