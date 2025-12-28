@@ -1,10 +1,11 @@
 import axios from 'axios';
 
 const FOURSQUARE_API_KEY = process.env.FOURSQUARE_API_KEY;
-const FOURSQUARE_BASE_URL = 'https://api.foursquare.com/v3';
+const FOURSQUARE_BASE_URL = 'https://places-api.foursquare.com';
 
 export interface FoursquarePlace {
-  fsq_id: string;
+  fsq_place_id: string;
+  fsq_id?: string; // Legacy compatibility
   name: string;
   location: {
     address?: string;
@@ -106,18 +107,18 @@ class FoursquareService {
     }
 
     try {
-      const radiusMeters = Math.min(params.radius * 1609.34, 50000);
+      const radiusMeters = Math.min(params.radius * 1609.34, 100000);
       
       const queryParams: Record<string, string> = {
         ll: `${params.latitude},${params.longitude}`,
         radius: Math.round(radiusMeters).toString(),
         limit: (params.limit || 10).toString(),
         sort: params.sort || 'RELEVANCE',
-        fields: 'fsq_id,name,location,categories,distance,geocodes,rating,price,hours,tel,website,description,tastes,features,photos',
+        fields: 'fsq_place_id,name,location,categories,distance,rating,price,hours,tel,website,description,tastes',
       };
 
       if (params.categories) {
-        queryParams.categories = params.categories;
+        queryParams.fsq_category_ids = params.categories;
       }
 
       if (params.query) {
@@ -139,14 +140,15 @@ class FoursquareService {
       console.log('Foursquare API request:', {
         url: `${FOURSQUARE_BASE_URL}/places/search`,
         params: queryParams,
-        hasApiKey: !!this.apiKey
+        hasApiKey: !!this.apiKey,
+        keyPrefix: this.apiKey?.substring(0, 10)
       });
 
       const response = await axios.get(`${FOURSQUARE_BASE_URL}/places/search`, {
         headers: {
           'Authorization': this.apiKey,
           'Accept': 'application/json',
-          'X-Places-Api-Version': '1970-01-01',
+          'X-Places-Api-Version': '2025-06-17',
         },
         params: queryParams,
       });
@@ -156,7 +158,12 @@ class FoursquareService {
         resultCount: response.data.results?.length || 0
       });
 
-      return response.data.results || [];
+      // Map fsq_place_id to fsq_id for compatibility
+      const results = response.data.results || [];
+      return results.map((place: any) => ({
+        ...place,
+        fsq_id: place.fsq_place_id,
+      }));
     } catch (error: any) {
       console.error('Foursquare search error:', {
         status: error.response?.status,
@@ -178,14 +185,18 @@ class FoursquareService {
         headers: {
           'Authorization': this.apiKey,
           'Accept': 'application/json',
-          'X-Places-Api-Version': '1970-01-01',
+          'X-Places-Api-Version': '2025-06-17',
         },
         params: {
-          fields: 'fsq_id,name,location,categories,rating,price,hours,photos,tel,website,description,tastes,features,geocodes',
+          fields: 'fsq_place_id,name,location,categories,rating,price,hours,photos,tel,website,description,tastes',
         },
       });
 
-      return response.data;
+      const data = response.data;
+      return {
+        ...data,
+        fsq_id: data.fsq_place_id,
+      };
     } catch (error: any) {
       console.error('Foursquare place details error:', error.response?.data || error.message);
       return null;
@@ -202,7 +213,7 @@ class FoursquareService {
         headers: {
           'Authorization': this.apiKey,
           'Accept': 'application/json',
-          'X-Places-Api-Version': '1970-01-01',
+          'X-Places-Api-Version': '2025-06-17',
         },
         params: { limit },
       });
@@ -255,7 +266,7 @@ class FoursquareService {
     const priceDisplay = place.price ? priceSymbols[place.price - 1] || '$' : '$-$$';
 
     return {
-      id: place.fsq_id,
+      id: place.fsq_place_id || place.fsq_id || '',
       name: place.name,
       address: place.location.formatted_address || 
                place.location.address || 
