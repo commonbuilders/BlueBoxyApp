@@ -12,3 +12,6 @@ vite.config.ts.*
 
 # Markdown files
 *.md
+
+# Attached assets
+attached_assets/
