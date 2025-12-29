@@ -106,6 +106,8 @@ export const userStats = pgTable("user_stats", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   eventsCreated: integer("events_created").default(0),
+  recommendationsUsed: integer("recommendations_used").default(0),
+  recommendationResetTime: timestamp("recommendation_reset_time"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

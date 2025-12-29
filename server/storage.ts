@@ -581,6 +581,102 @@ export class DatabaseStorage implements IStorage {
     return updatedStats;
   }
 
+  async getRecommendationStatus(userId: number): Promise<{ remaining: number; resetTime: Date | null }> {
+    const stats = await this.getUserStats(userId);
+    const now = new Date();
+    const MAX_RECOMMENDATIONS = 3;
+    
+    if (!stats) {
+      return { remaining: MAX_RECOMMENDATIONS, resetTime: null };
+    }
+    
+    // Check if the reset time has passed
+    if (stats.recommendationResetTime && new Date(stats.recommendationResetTime) <= now) {
+      // Reset the counter
+      await db
+        .update(userStats)
+        .set({ 
+          recommendationsUsed: 0,
+          recommendationResetTime: null,
+          updatedAt: now
+        })
+        .where(eq(userStats.userId, userId));
+      return { remaining: MAX_RECOMMENDATIONS, resetTime: null };
+    }
+    
+    const used = stats.recommendationsUsed || 0;
+    return { 
+      remaining: Math.max(0, MAX_RECOMMENDATIONS - used),
+      resetTime: stats.recommendationResetTime
+    };
+  }
+
+  async useRecommendation(userId: number): Promise<{ success: boolean; remaining: number; resetTime: Date | null }> {
+    const MAX_RECOMMENDATIONS = 3;
+    const now = new Date();
+    
+    let stats = await this.getUserStats(userId);
+    
+    // Create stats record if it doesn't exist
+    if (!stats) {
+      const resetTime = new Date(now.getTime() + 24 * 60 * 60 * 1000); // 24 hours from now
+      const [newStats] = await db
+        .insert(userStats)
+        .values({ 
+          userId, 
+          eventsCreated: 0,
+          recommendationsUsed: 1,
+          recommendationResetTime: resetTime
+        })
+        .returning();
+      return { success: true, remaining: MAX_RECOMMENDATIONS - 1, resetTime };
+    }
+    
+    // Check if reset time has passed
+    if (stats.recommendationResetTime && new Date(stats.recommendationResetTime) <= now) {
+      // Reset and use one
+      const resetTime = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+      await db
+        .update(userStats)
+        .set({ 
+          recommendationsUsed: 1,
+          recommendationResetTime: resetTime,
+          updatedAt: now
+        })
+        .where(eq(userStats.userId, userId));
+      return { success: true, remaining: MAX_RECOMMENDATIONS - 1, resetTime };
+    }
+    
+    const used = stats.recommendationsUsed || 0;
+    
+    // Check if limit reached
+    if (used >= MAX_RECOMMENDATIONS) {
+      return { 
+        success: false, 
+        remaining: 0, 
+        resetTime: stats.recommendationResetTime 
+      };
+    }
+    
+    // First use - set the reset time
+    const resetTime = stats.recommendationResetTime || new Date(now.getTime() + 24 * 60 * 60 * 1000);
+    
+    await db
+      .update(userStats)
+      .set({ 
+        recommendationsUsed: used + 1,
+        recommendationResetTime: resetTime,
+        updatedAt: now
+      })
+      .where(eq(userStats.userId, userId));
+    
+    return { 
+      success: true, 
+      remaining: MAX_RECOMMENDATIONS - (used + 1), 
+      resetTime 
+    };
+  }
+
   async updateUserPushToken(userId: number, pushToken: string): Promise<void> {
     await db
       .update(users)

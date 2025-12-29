@@ -80,6 +80,22 @@ interface ActivityRecommendation {
   personalityMatch: string;
 }
 
+// Helper function to format time remaining until reset
+const formatTimeRemaining = (resetTime: Date): string => {
+  const now = new Date();
+  const diff = resetTime.getTime() - now.getTime();
+  
+  if (diff <= 0) return "now";
+  
+  const hours = Math.floor(diff / (1000 * 60 * 60));
+  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+  
+  if (hours > 0) {
+    return `${hours}h ${minutes}m`;
+  }
+  return `${minutes}m`;
+};
+
 export default function Activities() {
   const [, setLocation] = useLocation();
   const [activeCategory, setActiveCategory] = useState("recommended");
@@ -90,8 +106,9 @@ export default function Activities() {
   const [recommendations, setRecommendations] = useState<ActivityRecommendation[]>([]);
   const [drinkRecommendations, setDrinkRecommendations] = useState<{[key: string]: ActivityRecommendation[]}>({});
   const [canGenerateMore, setCanGenerateMore] = useState(true);
-  const [generationsRemaining, setGenerationsRemaining] = useState(2);
+  const [generationsRemaining, setGenerationsRemaining] = useState(3);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [resetTime, setResetTime] = useState<Date | null>(null);
   const [locationPermissionStatus, setLocationPermissionStatus] = useState<"granted" | "denied" | "prompt">("prompt");
   const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set());
   
@@ -113,6 +130,21 @@ export default function Activities() {
     queryKey: ["/api/user/profile", userId],
     enabled: !!userId,
   });
+
+  // Get recommendation status (remaining uses and reset time)
+  const { data: recommendationStatus, refetch: refetchRecommendationStatus } = useQuery<{ remaining: number; resetTime: string | null }>({
+    queryKey: ["/api/user/recommendations/status", userId],
+    enabled: !!userId,
+  });
+
+  // Update local state when recommendation status changes
+  useEffect(() => {
+    if (recommendationStatus) {
+      setGenerationsRemaining(recommendationStatus.remaining);
+      setCanGenerateMore(recommendationStatus.remaining > 0);
+      setResetTime(recommendationStatus.resetTime ? new Date(recommendationStatus.resetTime) : null);
+    }
+  }, [recommendationStatus]);
 
   // Detect user location on component mount
   useEffect(() => {
@@ -193,9 +225,49 @@ export default function Activities() {
       return;
     }
 
+    // Check if user has remaining recommendations
+    if (generationsRemaining <= 0) {
+      const timeLeft = resetTime ? formatTimeRemaining(resetTime) : "24 hours";
+      toast({
+        title: "Daily limit reached",
+        description: `You've used all 3 recommendations for today. Resets in ${timeLeft}.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsGenerating(true);
     
     try {
+      // First, use one recommendation credit
+      const useResponse = await apiRequest("POST", `/api/user/recommendations/use/${userId}`, {});
+      
+      if (!useResponse.ok) {
+        const errorData = await useResponse.json();
+        if (useResponse.status === 429) {
+          setGenerationsRemaining(0);
+          setCanGenerateMore(false);
+          if (errorData.resetTime) {
+            setResetTime(new Date(errorData.resetTime));
+          }
+          toast({
+            title: "Daily limit reached",
+            description: "You've used all 3 recommendations for today.",
+            variant: "destructive",
+          });
+          setIsGenerating(false);
+          return;
+        }
+        throw new Error(errorData.error || "Failed to use recommendation");
+      }
+      
+      const useResult = await useResponse.json();
+      setGenerationsRemaining(useResult.remaining);
+      setCanGenerateMore(useResult.remaining > 0);
+      if (useResult.resetTime) {
+        setResetTime(new Date(useResult.resetTime));
+      }
+
       let response;
       
       if (activeCategory === "drinks") {
@@ -488,32 +560,43 @@ export default function Activities() {
           <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3">
             <Button 
               onClick={() => handleGetRecommendations(true)}
-              disabled={isGenerating}
-              className="bg-gradient-to-r from-primary to-blue-400 text-white shadow-lg text-sm px-4 py-2"
+              disabled={isGenerating || generationsRemaining <= 0}
+              className={`shadow-lg text-sm px-4 py-2 ${
+                generationsRemaining <= 0 
+                  ? "bg-gray-400 cursor-not-allowed" 
+                  : "bg-gradient-to-r from-primary to-blue-400 text-white"
+              }`}
+              data-testid="button-get-recommendations"
             >
               {isGenerating ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                   Generating...
                 </>
+              ) : generationsRemaining <= 0 ? (
+                <>
+                  <Clock className="w-4 h-4 mr-2" />
+                  Limit Reached {resetTime && `(${formatTimeRemaining(resetTime)})`}
+                </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4 mr-2" />
-                  Get Recommendations
+                  Get Recommendations ({generationsRemaining}/3)
                 </>
               )}
             </Button>
             
-            {canGenerateMore && getCurrentRecommendations().length > 0 && (
+            {generationsRemaining > 0 && getCurrentRecommendations().length > 0 && (
               <Button 
                 variant="outline"
                 onClick={handleGenerateMore}
-                disabled={isGenerating}
+                disabled={isGenerating || generationsRemaining <= 0}
                 className="text-sm px-4 py-2"
+                data-testid="button-generate-more"
               >
                 <RefreshCw className="w-4 h-4 mr-2" />
-                <span className="hidden sm:inline">Generate More ({generationsRemaining} left)</span>
-                <span className="sm:hidden">More ({generationsRemaining})</span>
+                <span className="hidden sm:inline">Generate More ({generationsRemaining}/3)</span>
+                <span className="sm:hidden">More ({generationsRemaining}/3)</span>
               </Button>
             )}
           </div>

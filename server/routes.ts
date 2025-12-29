@@ -670,6 +670,39 @@ export async function registerRoutes(app: Express) {
     }
   });
 
+  // Get recommendation status (remaining uses and reset time)
+  app.get("/api/user/recommendations/status/:userId", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const status = await storage.getRecommendationStatus(parseInt(userId));
+      res.json(status);
+    } catch (error) {
+      console.error("Error fetching recommendation status:", error);
+      res.status(500).json({ error: "Failed to fetch recommendation status" });
+    }
+  });
+
+  // Use a recommendation (called when generating recommendations)
+  app.post("/api/user/recommendations/use/:userId", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const result = await storage.useRecommendation(parseInt(userId));
+      
+      if (!result.success) {
+        return res.status(429).json({ 
+          error: "Daily recommendation limit reached",
+          remaining: result.remaining,
+          resetTime: result.resetTime
+        });
+      }
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Error using recommendation:", error);
+      res.status(500).json({ error: "Failed to use recommendation" });
+    }
+  });
+
 
 
   // AI-powered recommendations endpoint
