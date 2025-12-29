@@ -103,8 +103,16 @@ export default function Activities() {
   const [userLocation, setUserLocation] = useState<{latitude: number, longitude: number} | null>(null);
   const [locationName, setLocationName] = useState<string>("");
   const [radius, setRadius] = useState([25]);
-  const [recommendations, setRecommendations] = useState<ActivityRecommendation[]>([]);
-  const [drinkRecommendations, setDrinkRecommendations] = useState<{[key: string]: ActivityRecommendation[]}>({});
+  const [recommendations, setRecommendations] = useState<ActivityRecommendation[]>(() => {
+    // Load saved recommendations from localStorage on mount
+    const saved = localStorage.getItem("activityRecommendations");
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [drinkRecommendations, setDrinkRecommendations] = useState<{[key: string]: ActivityRecommendation[]}>(() => {
+    // Load saved drink recommendations from localStorage on mount
+    const saved = localStorage.getItem("drinkRecommendations");
+    return saved ? JSON.parse(saved) : {};
+  });
   const [canGenerateMore, setCanGenerateMore] = useState(true);
   const [generationsRemaining, setGenerationsRemaining] = useState(3);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -145,6 +153,16 @@ export default function Activities() {
       setResetTime(recommendationStatus.resetTime ? new Date(recommendationStatus.resetTime) : null);
     }
   }, [recommendationStatus]);
+
+  // Save recommendations to localStorage whenever they change
+  useEffect(() => {
+    localStorage.setItem("activityRecommendations", JSON.stringify(recommendations));
+  }, [recommendations]);
+
+  // Save drink recommendations to localStorage whenever they change
+  useEffect(() => {
+    localStorage.setItem("drinkRecommendations", JSON.stringify(drinkRecommendations));
+  }, [drinkRecommendations]);
 
   // Detect user location on component mount
   useEffect(() => {
