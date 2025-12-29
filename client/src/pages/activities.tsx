@@ -286,12 +286,22 @@ export default function Activities() {
         const result = await response.json();
         
         if (result.success) {
-          setDrinkRecommendations(result.recommendations);
-          setCanGenerateMore(result.canGenerateMore);
-          setGenerationsRemaining(result.generationsRemaining);
+          // Append new recommendations if not resetting, otherwise replace
+          if (resetAlgorithm) {
+            setDrinkRecommendations(result.recommendations);
+          } else {
+            // Merge new recommendations with existing ones
+            setDrinkRecommendations(prev => {
+              const merged = { ...prev };
+              Object.keys(result.recommendations).forEach(key => {
+                merged[key] = [...(prev[key] || []), ...result.recommendations[key]];
+              });
+              return merged;
+            });
+          }
           
           toast({
-            title: "Drink recommendations generated!",
+            title: resetAlgorithm ? "Drink recommendations generated!" : "More recommendations added!",
             description: `Found great spots for your drink preferences.`,
           });
         }
@@ -310,9 +320,12 @@ export default function Activities() {
         const result = await response.json();
         
         if (result.success) {
-          setRecommendations(result.recommendations);
-          setCanGenerateMore(result.canGenerateMore);
-          setGenerationsRemaining(result.generationsRemaining);
+          // Append new recommendations if not resetting, otherwise replace
+          if (resetAlgorithm) {
+            setRecommendations(result.recommendations);
+          } else {
+            setRecommendations(prev => [...prev, ...result.recommendations]);
+          }
           
           // Format category name for display
           const categoryDisplayName = activeCategory === "near_me" 
@@ -320,8 +333,8 @@ export default function Activities() {
             : activeCategory.charAt(0).toUpperCase() + activeCategory.slice(1);
           
           toast({
-            title: "Recommendations generated!",
-            description: `Found ${result.recommendations.length} ${categoryDisplayName} suggestions near you.`,
+            title: resetAlgorithm ? "Recommendations generated!" : "More recommendations added!",
+            description: `Found ${result.recommendations.length} more ${categoryDisplayName} suggestions near you.`,
           });
         }
       }
