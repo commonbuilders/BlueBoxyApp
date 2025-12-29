@@ -429,10 +429,7 @@ export default function Activities() {
 
   const handleCategoryChange = (categoryId: string) => {
     setActiveCategory(categoryId);
-    setRecommendations([]);
-    setDrinkRecommendations({});
-    setCanGenerateMore(true);
-    setGenerationsRemaining(2);
+    // Don't clear recommendations - keep them displayed when switching tabs
   };
 
   const getCurrentRecommendations = () => {
