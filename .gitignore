@@ -12,6 +12,12 @@ vite.config.ts.*
 
 # Markdown files
 *.md
+ACTIVITIES_TAB_DOCUMENTATION.md
+COLOR_STYLE_GUIDE.md
+
+# Replit files
+.replit
+replit.md
 
 # Attached assets
 attached_assets/
